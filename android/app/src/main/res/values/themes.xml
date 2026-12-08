@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        WebView (targetSdk ≥ 33) prefers-color-scheme değerini temanın isLightTheme özelliğinden alır:
-        açık tema → sayfa açık, values-night → sayfa koyu (css/app.css kendi koyu temasını kullanır).
+        Kabuğun teması cihazın gece modunu İZLEMEZ (values-night yok); uygulama içi Ayarlar'daki Açık/Koyu seçimine uyar.
+        MainActivity son seçimi saklar ve etkinliği o temayla başlatır; seçim değişince açılır listeler, onay pencereleri,
+        açılış ekranı (Android 13+), durum çubuğu şeridi ve gezinme çubuğu da değişir. Cihaz ayarı yalnız ilk açılışta,
+        sayfadaki kuralla aynı biçimde, başlangıç değeridir.
+        WebView (targetSdk ≥ 33) prefers-color-scheme değerini temanın isLightTheme özelliğinden alır; sayfa bunu yalnız
+        ilk açılışta başlangıç teması için okur.
         forceDarkAllowed=false: üretici "zorla koyu" modu sayfayı ikinci kez karartmasın.
     -->
     <style name="Theme.LazerEmniyet" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/page_bg</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <style name="Theme.LazerEmniyet.Dark" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/page_bg_dark</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

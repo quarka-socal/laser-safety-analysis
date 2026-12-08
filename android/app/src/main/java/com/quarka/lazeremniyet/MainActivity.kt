@@ -43,8 +43,10 @@ import java.io.File
  *  - rapor: PrintManager (sistem yazdırma ekranında "PDF olarak kaydet")
  *  - JSON / CSV / HTML kaydetme: SAF dosya seçici (ACTION_CREATE_DOCUMENT)
  *  - JSON içe aktarma: SAF dosya seçici (ACTION_OPEN_DOCUMENT)
- *  - geri tuşu: önce açık diyaloğu kapatır
- *  - kalıcı localStorage (envanter, son oturum, Amsler test geçmişi), açık/koyu tema
+ *  - geri tuşu: önce açık diyaloğu kapatır; ☰ → Çıkış: uygulamayı kapatır
+ *  - kalıcı localStorage (envanter, son oturum, Amsler test geçmişi)
+ *  - açık/koyu tema: kabuk (açılış zemini, onay pencereleri, açılır listeler, sistem çubukları) cihazın gece modunu
+ *    değil, sayfadaki seçimi izler
  *  - Amsler Grid testi: fiziksel ekran yoğunluğu (5 mm kare), test sırasında ekran açık ve parlak
  *
  * Copyright © 2026 S.OCAL — SPDX-License-Identifier: GPL-3.0-or-later
@@ -62,8 +64,16 @@ class MainActivity : Activity() {
     /** Sayfanın seçtiği dil (Ayarlar); yerel iletiler buna uyar. */
     private var uiLang = "tr"
 
+    /** Sayfanın seçtiği tema (Ayarlar → Açık/Koyu); kabuk cihazın gece modunu izlemez. */
+    private var pageDark = false
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Etkinlik, sayfanın son tema seçimiyle başlar. Seçim yalnız ilk açılışta yoktur; o zaman sayfa da cihazın o anki
+        // görünümünü başlangıç değeri olarak kaydeder (WebView prefers-color-scheme değerini bu temadan alır).
+        val prefs = getPreferences(MODE_PRIVATE)
+        pageDark = if (prefs.contains(KEY_PAGE_DARK)) prefs.getBoolean(KEY_PAGE_DARK, false) else systemDark()
+        setTheme(themeFor(pageDark))
         super.onCreate(savedInstanceState)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             // yalnız debug derlemesi: masaüstündeki chrome://inspect ile sınama
@@ -87,12 +97,13 @@ class MainActivity : Activity() {
         web.webChromeClient = Chrome()
         web.addJavascriptInterface(Bridge(), "LazerAndroid")
 
-        statusScrim = View(this).apply { setBackgroundColor(getColor(R.color.header_bg)) }
-        root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page_bg)) }
+        statusScrim = View(this)
+        root = FrameLayout(this)
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(statusScrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP))
         root.setOnApplyWindowInsetsListener { _, insets -> applyInsets(insets) }
         setContentView(root)
+        applyPageTheme(pageDark)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { handleBack() }
@@ -109,9 +120,17 @@ class MainActivity : Activity() {
             window.statusBarColor = Color.TRANSPARENT
             window.navigationBarColor = Color.TRANSPARENT
         }
-        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        window.decorView.post { setBarIcons(night) }
     }
+
+    /** Cihazın gece modu: yalnız sayfa henüz bir tema seçmemişken (ilk açılış) başlangıç değeri olarak okunur. */
+    private fun systemDark(): Boolean =
+        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    private fun themeFor(dark: Boolean): Int = if (dark) R.style.Theme_LazerEmniyet_Dark else R.style.Theme_LazerEmniyet
+
+    /** Yerel onay pencereleri sayfanın temasıyla çizilir (cihazın gece moduyla değil). */
+    private fun dialogTheme(): Int =
+        if (pageDark) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
 
     /** Durum çubuğu simgeleri koyu başlık üstünde açık renk; gezinme çubuğu simgeleri sayfaya göre. */
     private fun setBarIcons(dark: Boolean) {
@@ -121,11 +140,28 @@ class MainActivity : Activity() {
         )
     }
 
-    /** Sayfanın (uygulama içi Ayarlar) teması: css/app.css ile aynı başlık ve zemin renkleri. */
+    /** Sayfanın (uygulama içi Ayarlar) teması: css/app.css ile aynı başlık ve zemin renkleri, çubuk simgeleri. */
     private fun applyPageTheme(dark: Boolean) {
-        statusScrim.setBackgroundColor(if (dark) 0xFF0B0E14.toInt() else 0xFF151A24.toInt())
-        root.setBackgroundColor(if (dark) 0xFF0F131A.toInt() else 0xFFF3F4F7.toInt())
-        setBarIcons(dark)
+        statusScrim.setBackgroundColor(getColor(if (dark) R.color.header_bg_dark else R.color.header_bg))
+        root.setBackgroundColor(getColor(if (dark) R.color.page_bg_dark else R.color.page_bg))
+        window.decorView.post { setBarIcons(dark) }
+    }
+
+    /**
+     * Sayfa temayı bildirdi (açılışta ve Ayarlar'da değişince). Seçim saklanır: sonraki açılış doğrudan bu temayla başlar.
+     * Etkinlik teması da hemen değişir; açılır listeler (select) ve yerel pencereler yeni temayla açılır.
+     * Android 13+ açılış ekranı da sonraki açılışlarda bu temayı kullanır.
+     */
+    private fun rememberPageTheme(dark: Boolean) {
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (!prefs.contains(KEY_PAGE_DARK) || prefs.getBoolean(KEY_PAGE_DARK, false) != dark) {
+            prefs.edit().putBoolean(KEY_PAGE_DARK, dark).apply()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) splashScreen.setSplashScreenTheme(themeFor(dark))
+        }
+        if (dark != pageDark) {
+            pageDark = dark
+            setTheme(themeFor(dark))
+        }
     }
 
     /** Yerel iletiler (bildirim, onay düğmeleri) sayfada seçilen dilde. */
@@ -189,11 +225,11 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // JS diyalogları (Türkçe düğmeler) ve dosya seçici (JSON içe aktarma).
+    // JS diyalogları (sayfanın dili ve teması) ve dosya seçici (JSON içe aktarma).
 
     private inner class Chrome : WebChromeClient() {
         override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
-            AlertDialog.Builder(this@MainActivity)
+            AlertDialog.Builder(this@MainActivity, dialogTheme())
                 .setTitle(msg("title"))
                 .setMessage(message)
                 .setPositiveButton(msg("ok")) { _, _ -> result.confirm() }
@@ -203,7 +239,7 @@ class MainActivity : Activity() {
         }
 
         override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
-            AlertDialog.Builder(this@MainActivity)
+            AlertDialog.Builder(this@MainActivity, dialogTheme())
                 .setTitle(msg("title"))
                 .setMessage(message)
                 .setPositiveButton(msg("ok")) { _, _ -> result.confirm() }
@@ -262,13 +298,23 @@ class MainActivity : Activity() {
             }
         }
 
-        /** Sayfa Ayarlar'ından: dil ("tr"/"en") ve etkin tema (koyu mu). */
+        /** Sayfa Ayarlar'ından: dil ("tr"/"en") ve etkin tema (koyu mu). Kabuk teması bu seçimi izler ve saklar. */
         @JavascriptInterface
         fun setUi(lang: String, dark: Boolean) {
             runOnUiThread {
                 uiLang = if (lang == "en") "en" else "tr"
+                rememberPageTheme(dark)
                 applyPageTheme(dark)
             }
+        }
+
+        /**
+         * ☰ → Çıkış: uygulamayı kapatır ve son kullanılanlar listesinden kaldırır. Veri almaz, döndürmez.
+         * Envanter ve son oturum sayfanın kendi deposunda kayıtlı kalır; süreç sonlandırılmaz.
+         */
+        @JavascriptInterface
+        fun exit() {
+            runOnUiThread { finishAndRemoveTask() }
         }
 
         /**
@@ -402,5 +448,8 @@ class MainActivity : Activity() {
         const val REQ_OPEN = 1
         const val REQ_SAVE = 2
         const val KEY_PENDING_NAME = "bekleyenKayitAdi"
+
+        /** Sayfanın son tema seçimi (koyu mu); kabuk bir sonraki açılışta bununla başlar. */
+        const val KEY_PAGE_DARK = "sayfaKoyuTema"
     }
 }

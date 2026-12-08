@@ -529,6 +529,9 @@
     "GNU Genel Kamu Lisansı, sürüm 3 — tam metin (İngilizce)": "GNU General Public License, version 3 — full text",
     "Not": "Note",
     "Program harici kütüphane ve ağ bağlantısı kullanmaz; tüm hesaplar bu cihazda yapılır, kayıtlar bu cihazda saklanır. Sonuçlar girilen verilere dayanır ve yetkin bir lazer güvenlik sorumlusunun değerlendirmesinin yerine geçmez.": "The program uses no external libraries and no network connection; all calculations run on this device and records are stored on this device. Results depend on the data entered and do not replace the assessment of a competent laser safety officer.",
+    // --- 1.6.0: Android uygulamasında ☰ → Çıkış
+    "Çıkış": "Exit",
+    "Uygulamayı kapatır; kayıtlar korunur": "Closes the app; saved data is kept",
     // --- 1.5.0: Amsler Grid testi
     "Amsler Grid testi": "Amsler grid test",
     "Sahada hızlı ilk göz kontrolü": "Quick first eye check in the field",

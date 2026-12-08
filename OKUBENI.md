@@ -232,7 +232,7 @@ Standart tablolarındaki yuvarlamadan doğan küçük basamaklar olduğu gibi uy
 elle hesaplanmış değerler, EasyHaz LSO örnek dosyalarındaki sonuçlar, yayımlanmış EN 207/208 örnekleri).
 Biri bile başarısız olursa kırmızı uyarı bandı çıkar. Başlıktaki yeşil rozete tıklayarak ayrıntıyı görebilirsiniz.
 
-**Geliştirme testleri** — `node --test test/*.test.js` (Node ≥ 18; Node 18 ve 24 ile denenir): 148 test.
+**Geliştirme testleri** — `node --test test/*.test.js` (Node ≥ 18; Node 18 ve 24 ile denenir): 150 test.
 
 - ICNIRP Tablo 5, 7, 8 satır noktaları; düzeltme faktörleri; ölçüm açıklıkları
 - Tüm dalga boylarında MPE'nin süreyle azalmadığı (bilinen tablo basamakları hariç) ve sürekliliği
@@ -368,13 +368,16 @@ Kaynak kodu HTML/JS dosyaları ve `android/` klasörüdür; tek dosya sürümü 
 ## GitHub
 
 Depo: https://github.com/quarka-socal/laser-safety-analysis (herkese açık, GPL-3.0-or-later). Sürümler (Releases) sayfasında
-Android APK'sı, PC için tek HTML dosyası ve `SHA256SUMS.txt` bulunur. APK imza sertifikası: `CN=S.OCAL, O=Laser Safety
-Analysis`, SHA-256 `e8c9cbff9fd9026be0522150d81a7f0a21884c2d431b88c9816b5cf23687dda0`.
+Android APK'sı, PC için tek HTML dosyası ve `SHA256SUMS.txt` bulunur. APK imza sertifikası (1.6.0'dan itibaren):
+`C=US, O=Android, CN=Android Debug`, SHA-256 `09014ea88483b89050e6a622fd596a93350806323ba794db1588340b1ed4ea00`
+(geliştiricinin Android hata ayıklama anahtarı; derleme release'tir, hata ayıklanamaz). 1.5.2 dağıtım anahtarıyla
+(`CN=S.OCAL`, `e8c9cbff…`) imzalıydı; onun sürüm sayfası 08.12.2026'da kaldırıldı, `v1.5.2` etiketi depoda duruyor.
 
 Yeni sürüm yayınlama:
 
 1. `node --test test/*.test.js`, `node tools/build-single.js`; `js/ui/version.js` içinde `APP_VERSION` / `APP_DATE` artırılmış olsun.
-2. `cd android && ./gradlew --offline :app:assembleRelease`, ardından `tools/apk-imzala.sh` (parola terminalde sorulur).
+2. `cd android && ./gradlew --offline :app:assembleRelease`, ardından imza: 1.6.0'dan itibaren hata ayıklama anahtarıyla
+   (Android sürümü → Derleme → "Hata ayıklama anahtarıyla imza"). Bütün sürümler aynı anahtarla imzalanmalıdır.
 3. Commit ve `git push`; sonra APK, `dist/LazerEmniyet.html` (adı `LaserSafetyAnalysis-<sürüm>.html`) ve `SHA256SUMS.txt` ile
    `gh release create v<sürüm> …`.
 
@@ -405,7 +408,8 @@ içine gömen çevrimdışı bir **WebView kabuğudur**. Hesap motoru, arayüz, 
 | JSON içe aktarma | "JSON içe aktar" → sistem dosya seçici |
 | Envanter ve son oturum | Uygulamanın kendi deposunda kalıcı (localStorage); kapatıp açınca geri gelir |
 | Geri tuşu | Önce açık pencereyi/menüyü kapatır, sonra uygulamadan çıkar |
-| Tema ve dil | Uygulama içi Ayarlar (Açık/Koyu, Türkçe/English); durum çubuğu şeridi, gezinme çubuğu, Android bildirimleri ve onay pencereleri de seçimi izler |
+| Çıkış | ☰ menüsünün en altında **Çıkış** (yalnız Android'de): uygulamayı kapatır ve son kullanılanlar listesinden kaldırır (`exit`); envanter ve son oturum kayıtlı kalır |
+| Tema ve dil | Uygulama içi Ayarlar (Açık/Koyu, Türkçe/English). Kabuk cihazın gece modunu izlemez: açılış zemini ve açılış ekranı (Android 13+), durum çubuğu şeridi, gezinme çubuğu, açılır listeler ve onay pencereleri de uygulamadaki seçimi izler; Android bildirimleri seçilen dilde. Cihazın görünüm ayarı yalnız ilk açılışta başlangıç değeridir |
 | Ağ | **INTERNET izni yok, hiçbir izin istenmez.** Sayfa APK'nın içinden, ağa çıkmayan sabit bir https kökenden sunulur |
 | Yedek | Bulut yedeği ve cihazdan cihaza aktarım kapalıdır (`allowBackup=false`, `dataExtractionRules`); envanter ve Amsler geçmişi yalnız cihazda kalır. Yedek için **JSON dışa aktar**, Amsler sonuçları için **Yazdır / PDF** |
 | Güvenlik | Dağıtım (release) derlemesi hata ayıklanamaz; WebView yalnız kendi sayfasını yükler, dosya ve içerik erişimi kapalı, dış adres açılmaz; sayfada İçerik Güvenlik Politikası. Ayrıntılar ve kanıtlar: `GUVENLIK.md` |
@@ -445,6 +449,21 @@ güncellenemez. Depoya hiçbir zaman eklenmez (`.gitignore`: `*.jks`, `*.keystor
 keytool -genkeypair -v -keystore ~/laser-safety-release.jks -alias laser-safety -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=S.OCAL, O=Laser Safety Analysis"
 ```
 
+**Hata ayıklama anahtarıyla imza (1.6.0'dan itibaren GitHub sürümleri).** Geliştiricinin kararıyla 1.6.0 dağıtım anahtarı
+olmadan yayımlandı: release derlemesi (hata ayıklanamaz) Android'in hata ayıklama anahtarıyla imzalandı. `tools/apk-imzala.sh`
+bu sertifikayı bilerek reddettiği için imza doğrudan `apksigner` ile atılır (parola Android'in varsayılan hata ayıklama
+parolası `android`):
+
+```bash
+cd android/app/build/outputs/apk/release
+~/Android/Sdk/build-tools/36.0.0/apksigner sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey \
+  --v4-signing-enabled false --out LaserSafetyAnalysis-1.6.0.apk app-release-unsigned.apk
+~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs LaserSafetyAnalysis-1.6.0.apk   # SHA-256 09014ea8…ea00
+```
+
+Sonraki sürümler de aynı anahtar deposuyla (`~/.android/debug.keystore`) imzalanmalıdır; bu dosya yedeklenmelidir. Kaybolursa
+ya da dağıtım anahtarına geri dönülürse kullanıcılar uygulamayı bir kez kaldırıp yeniden kurmak zorunda kalır.
+
 Geliştirme ve emülatörde Chrome hata ayıklama protokolüyle sınama için `:app:assembleDebug` (`apk/debug/app-debug.apk`,
 hata ayıklama anahtarıyla imzalı) kullanılır. Klasör Android Studio ile de açılabilir (Open → `android`).
 
@@ -469,10 +488,10 @@ durdurur. Bunun iki ölçütü var: gömülü uygulama ya da motor sürümü kay
    üretin: `node --test test/*.test.js`, ardından `node tools/build-single.js`. Uygulama sürümünü `js/ui/version.js` içinde
    (`APP_VERSION`, `APP_DATE`) artırın; Android sürüm numarası buradan gelir. Hesap motoru değiştiyse `ENGINE_VERSION`
    değerini de artırın.
-2. Yukarıdaki komutlarla APK'yı derleyip imzalayın ve üzerine kurun. Aynı dağıtım anahtarıyla imzalı APK verileri korur.
-3. Farklı anahtarla imzalanmış bir APK (ör. 1.5.2'ye kadar hata ayıklama anahtarıyla dağıtılan sürümler) üzerine kurulamaz:
-   önce kaldırmak gerekir ve bu envanteri ve Amsler geçmişini siler. Önce **Envanter → JSON dışa aktar** ile yedek alın;
-   Amsler sonuçlarını **Yazdır / PDF** ile saklayın.
+2. Yukarıdaki komutlarla APK'yı derleyip imzalayın ve üzerine kurun. Aynı anahtarla imzalı APK verileri korur.
+3. Farklı anahtarla imzalanmış bir APK üzerine kurulamaz (ör. dağıtım anahtarıyla imzalı GitHub 1.5.2'nin üzerine hata
+   ayıklama anahtarıyla imzalı 1.6.0): önce kaldırmak gerekir ve bu envanteri ve Amsler geçmişini siler. Önce
+   **Envanter → JSON dışa aktar** ile yedek alın; Amsler sonuçlarını **Yazdır / PDF** ile saklayın.
 
 ### Doğrulama (16.11.2026, emülatör: Android 15, WebView 124)
 
@@ -514,9 +533,21 @@ Uygulama 1.5.1 (aynı emülatör): 1.5.0 kurulup envanter kaydı ve Amsler testi
 (`adb install -r`): envanter, Amsler geçmişi ve son oturum korundu. Açılışta bütün giriş bölümleri kapalı; grafiğin
 altındaki kartlar kapalı ve özetli; öz-denetim rozeti ☰ çekmecesinde (✓ 64/64); Hakkında'da geliştirici S.OCAL.
 
+Uygulama 1.6.0 (08.12.2026, aynı emülatör; APK hata ayıklanamaz, hata ayıklama anahtarıyla imzalı):
+- APK: versionCode 10600, izin yok, `run-as` reddediliyor; gömülü HTML `dist/LazerEmniyet.html` ile bayt bayt aynı.
+- Yükseltme: aynı anahtarla imzalı 1.5.2 kurulup tema "Sistem", dil İngilizce ve bir envanter kaydı oluşturuldu; 1.6.0
+  üzerine kuruldu: envanter ve dil korundu, "Sistem" kaydı cihazın görünümüne (açık) dönüştü. Ayarlar'da yalnız Açık/Koyu.
+- ☰ çekmecesi: "Uygulama 1.6.0 · hesap motoru 1.4.0", ✓ 64/64; Hakkında: "1.6.0 (10600)". Mercek örneği (1 kW, f 150 mm)
+  ve fiber örneği + mikroskop kartları açıldı (ıraksama 47,13 mrad, odak lekesi 14,5 µm, mikroskopta OD 0,86 elle doğrulandı).
+- Kabuk teması: telefon koyu moddayken uygulamada Açık seçilince onay penceresi ve açılır liste açık; telefon açık moddayken
+  Koyu seçilince onay penceresi koyu. Uygulama açıkken gece modu üç kez değiştirildi: sayfa yeniden yüklenmedi. Telefon koyu
+  moddayken yeniden açılışta uygulama kayıtlı Açık temayla başladı.
+- Çıkış (☰ en altta, gerçek dokunuşla): uygulama kapandı ve son kullanılanlar listesinden kalktı; yeniden açılışta son oturum
+  (lazer adı) geri geldi. İngilizcede "Exit". Uygulamada çökme ya da betik hatası yok.
+
 Gerçek telefon (Honor 400, MagicOS): APK dosya aktarımıyla İndirilenler klasörüne kopyalandı (1.3.1, 1.4.0, 1.5.0, sonra
-`LaserSafetyAnalysis-1.5.1.apk`).
-Kurulum ve deneme kullanıcıda. USB hata ayıklama açılırsa yukarıdaki otomatik doğrulama telefonda da çalıştırılabilir.
+`LaserSafetyAnalysis-1.5.1.apk`; 08.12.2026'da 1.6.0). 1.6.0 kullanıcı tarafından kuruldu ve çalıştı.
+USB hata ayıklama açılırsa yukarıdaki otomatik doğrulama telefonda da çalıştırılabilir.
 Üreticinin yazdırma ve dosya seçici ekranları farklı görünebilir; akış aynıdır.
 
 ## Klasör yapısı
@@ -550,8 +581,8 @@ tools/easyhaz_oracle.py  EasyHaz çapraz doğrulama aracı (LibreOffice UNO, mak
                          kapatır, TCP portu açmaz)
 android/              Android uygulaması (WebView kabuğu; dist/LazerEmniyet.html'i gömer)
   app/build.gradle.kts           sürüm js/ui/version.js'ten; copyWebApp görevi
-  app/src/main/java/.../MainActivity.kt  WebView, PDF, dosya seçici, geri tuşu, tema/dil köprüsü, kenardan kenara düzen,
-                                         Amsler için ekran yoğunluğu ve test ekranı, Hakkında için sürüm bilgisi
+  app/src/main/java/.../MainActivity.kt  WebView, PDF, dosya seçici, geri tuşu, çıkış, tema/dil köprüsü, kenardan kenara
+                                         düzen, Amsler için ekran yoğunluğu ve test ekranı, Hakkında için sürüm bilgisi
 ```
 
 ## Geliştirme
@@ -603,6 +634,14 @@ Klasör bir git deposudur. İlk commit `1be12d6`, inceleme öncesi v1.3 durumudu
   düşük güçte hesaplanan mesafe formülden kısadır (ör. 1 mW, NA 0,22 fiber: 1,37 cm, formül 2,73 cm). Belge düzeltmeleri: Android
   sürüm numarasının kaynağı (`APP_VERSION`), test sayısı, kurulum örneğindeki APK adı, dürbün paragrafında büyütme M ile ışın
   kalitesi M² ayrımı.
+- **Android (aynı gün)**: ☰ menüsünün en altına **Çıkış** eklendi (yalnız Android uygulamasında görünür; PC'de tarayıcı
+  sekmesi betikle kapatılamadığı için gizli). Kabuk teması cihazın gece modundan ayrıldı: önceden açılır listeler, onay
+  pencereleri ve açılış zemini telefonun gece modunu izliyordu (uygulamada Açık seçiliyken telefon koyu moddaysa koyu
+  görünüyordu; belgede "onay pencereleri de seçimi izler" yazmasına karşın). Artık hepsi uygulamadaki Açık/Koyu seçimini
+  izler; `values-night` kaldırıldı, gece modu değişince sayfa yeniden yüklenmez. Testler 150 (yeni: kabuk teması, Çıkış).
+- **Yayın (aynı gün)**: APK dağıtım anahtarı olmadan, geliştiricinin Android hata ayıklama anahtarıyla imzalandı
+  (`CN=Android Debug`, SHA-256 `09014ea8…ea00`; derleme hata ayıklanamaz). GitHub'daki 1.5.2 (dağıtım anahtarı) kuruluysa
+  üzerine kurulmaz: JSON dışa aktar, kaldır, kur, içe aktar. 1.5.2 sürüm sayfası kaldırıldı.
 
 **PC güvenliği (16.11.2026, uygulama 1.5.2 değişmedi)** — PC'ye özgü inceleme (`GUVENLIK.md` → PC sürümü):
 EasyHaz doğrulama aracı artık LibreOffice'e TCP portu açtırmıyor (özel boru, geçici profil, iş bitince kapatma);

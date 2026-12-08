@@ -13,6 +13,9 @@ Bu belge iki bölümdür: **Android uygulaması** (aşağıda) ve **PC sürümü
 | PC tek dosya | `dist/LazerEmniyet.html`, 453 609 bayt, SHA-256 `b2287ecf1e522c2c65b7b312f610f711466e9e93a40e0fb4df4dbc55b269cab4` |
 | Geliştirici | S.OCAL · Lisans GPL-3.0-or-later |
 
+> Tablo 1.5.2'nin kaydıdır. 1.6.0 değişiklikleri (köprüye `exit()`, kabuk teması, hata ayıklama anahtarıyla imza) ilgili
+> maddelerdeki tarihli eklerdedir (08.12.2026).
+
 ## Sonuç
 
 Hiçbir yazılım için "açığı yoktur" diye matematiksel bir kanıt verilemez. Bu değerlendirmede yapılan, uygulamaya
@@ -87,6 +90,10 @@ sağlık verisi), ayarlar.
 - **JavaScript köprüsü** (`LazerAndroid`): dosya kaydetme (yalnız sistem "kaydet" penceresiyle, kullanıcı yer seçer),
   yazdırma, tema/dil, ekran yoğunluğu, ekranı açık tutma, sürüm bilgisi. Hassas işlev (dosya okuma, kişi listesi, ağ) yok.
   Köprü yalnız uygulamanın kendi sayfasında bulunur: başka hiçbir adres yüklenemez (her istek 404, gezinme engelli).
+  **Ek (08.12.2026, uygulama 1.6.0):** köprüye `exit()` eklendi (☰ → Çıkış): yalnız etkinliği kapatır
+  (`finishAndRemoveTask`), veri almaz ve döndürmez, süreci öldürmez. Kabuk, sayfanın son tema seçimini uygulamanın özel
+  tercih dosyasında tek bir doğru/yanlış değer olarak saklar; bu dosya da yedek ve cihaz aktarımı kurallarının kapsamındadır
+  (`sharedpref` dışlanmış). Yeni izin, bileşen ya da veri yolu yok.
 
 ### Web kodu (kaynak taraması)
 
@@ -149,6 +156,14 @@ sağlık verisi), ayarlar.
    anahtarla imzalanmış sürümün üzerine kurmaya izin vermediği için bunlar bir kez kaldırılıp GitHub sürümü kurulmalıdır
    (önce Envanter → JSON dışa aktar; Amsler sonuçları → Yazdır / PDF). Kullanıcılar indirdikleri APK'yı sertifika
    parmak iziyle doğrulayabilir: `apksigner verify --print-certs LaserSafetyAnalysis-1.5.2.apk`.
+   **Ek (08.12.2026, uygulama 1.6.0): risk yeniden açık.** Geliştiricinin kararıyla 1.6.0 APK'sı dağıtım anahtarı olmadan,
+   Android'in hata ayıklama anahtarıyla imzalandı (`C=US, O=Android, CN=Android Debug`, sertifika SHA-256
+   `09014ea88483b89050e6a622fd596a93350806323ba794db1588340b1ed4ea00`). Derleme yine release'tir: hata ayıklanamaz, `run-as`
+   reddediliyor, WebView uzaktan hata ayıklaması kapalı (emülatörde doğrulandı). Bu anahtar deposunun parolası herkesçe
+   bilinen varsayılandır; anahtar deposu dosyasını (`~/.android/debug.keystore`) ele geçiren biri aynı imzayla sahte bir
+   güncelleme üretebilir. Dosya yalnız geliştiricinin bilgisayarında durmalı ve yedeklenmelidir; kaybolursa sonraki sürümler
+   üzerine kurulamaz. GitHub 1.5.2 kullanıcıları bir kez kaldırıp kurmalıdır. GitHub'daki 1.5.2 sürüm sayfası kaldırıldı
+   (`v1.5.2` etiketi duruyor); yukarıdaki tablo 1.5.2'nin kaydıdır.
 2. **WebView motoru.** Tarayıcı motorunun güvenlik güncellemeleri "Android System WebView" / Chrome güncellemesiyle gelir;
    Play Store'dan güncel tutulmalıdır.
 3. **Cihaz kilidi.** Ekran kilidi (PIN, desen) Android'in dosya şifrelemesini etkinleştirir. Root'lu ya da kilitsiz bir cihazda
@@ -160,7 +175,8 @@ sağlık verisi), ayarlar.
    Mağazadan alınan telefonlar `user` görüntüsüdür; dağıtım sürümünde kapalıdır.
 6. **Veri kalıcılığı (güvenlik değil).** WebView yerel depoyu diske kısa bir gecikmeyle yazar. Ölçüm: kayıttan hemen sonra
    işlem öldürülürse son kayıt kayboluyor; 2 saniye sonra ya da uygulama arka plana alındıktan 1 saniye sonra kalıcı.
-   Normal kullanımda etkisi yoktur.
+   Normal kullanımda etkisi yoktur. 1.6.0'daki ☰ → Çıkış süreci öldürmez (`finishAndRemoveTask`); bekleyen kayıt yazılır
+   (emülatörde çıkıştan sonra son oturum geri geldi).
 7. **Telefon değişimi.** Veriler yeni telefona kendiliğinden taşınmaz (bilinçli seçim). Envanter için JSON dışa aktarın;
    Amsler sonuçlarını PDF olarak saklayın.
 8. **Stil politikası** `'unsafe-inline'` içerir (satır içi stiller gerekli). Hiçbir dış kaynak yüklenemediği için CSS ile veri

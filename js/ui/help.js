@@ -20,12 +20,14 @@ yaygın yansıma, deri, lazere takılı mercek ve fiber optik çıkış tehlikel
   <li><b>Işın</b> bölümünde çap ve ıraksama, üretici verisindeki ölçütle (çoğunlukla 1/e²) girilir; program değerleri 1/e ölçütüne çevirir.
   Çap–ıraksama tutarlılığı satırı, girişlerin fiziksel olarak tutarlı olup olmadığını gösterir (aşağıya bakınız).</li>
   <li>Sonuçlar her değişiklikte yeniden hesaplanır. Sol üstteki <b>☰</b> menüsünde <b>Yeni analiz</b>, <b>Örnekler</b>, <b>Envantere kaydet</b> (Ctrl+S),
-  <b>Envanter</b>, yazdırılabilir <b>Rapor</b> (PDF) ve <b>Amsler Grid testi</b>; sağ üstteki <b>⋮</b> menüsünde Yardım, Ayarlar ve Hakkında bulunur.</li>
+  <b>Envanter</b>, yazdırılabilir <b>Rapor</b> (PDF), <b>Amsler Grid testi</b> ve Android uygulamasında <b>Çıkış</b>; sağ üstteki <b>⋮</b> menüsünde Yardım,
+  Ayarlar ve Hakkında bulunur. Çıkış uygulamayı kapatır; envanter ve son analiz kayıtlı kalır.</li>
   <li>Örnek lazerler alanları birimleriyle birlikte doldurur. Bir örnekten başlanıp değerler değiştirildiğinde birimler örnekteki gibi kalır;
   bu nedenle her alanın birimi ayrıca denetlenmelidir.</li>
   <li>Ekranın sade kalması için açıklamalar gizlidir; alanın yanındaki <span class="mono">i</span> düğmesine ya da sonuçlardaki <b>Açıklama</b> satırına
   dokunularak açılır. Ayarlar'da (⋮ → Ayarlar) tema (açık ya da koyu), dil (Türkçe ya da İngilizce) ve açıklamaların her zaman gösterilmesi seçilebilir;
-  seçimler bu cihazda saklanır. İlk açılışta tema, cihazın o anki görünüm ayarına göre belirlenir.</li>
+  seçimler bu cihazda saklanır. İlk açılışta tema, cihazın o anki görünüm ayarına göre belirlenir; sonradan cihaz ayarı değişse de
+  seçilen tema değişmez. Android uygulamasında onay pencereleri, açılır listeler ve sistem çubukları da bu seçimi izler.</li>
 </ol>
 
 <h3>Mesafe–OD grafiğinin okunması</h3>
@@ -192,12 +194,14 @@ data are stored only on this device.</p>
   <li>In <b>Beam</b> enter the diameter and divergence in the definition used in the manufacturer's data (usually 1/e²); the program converts them to 1/e.
   The diameter–divergence consistency line shows whether the inputs are physically consistent (see below).</li>
   <li>The results are recalculated after every change. The <b>☰</b> menu at the top left holds <b>New analysis</b>, <b>Examples</b>, <b>Save to inventory</b> (Ctrl+S),
-  <b>Inventory</b>, the printable <b>Report</b> (PDF) and the <b>Amsler grid test</b>; the <b>⋮</b> menu at the top right holds Help, Settings and About.</li>
+  <b>Inventory</b>, the printable <b>Report</b> (PDF), the <b>Amsler grid test</b> and, in the Android app, <b>Exit</b>; the <b>⋮</b> menu at the top right
+  holds Help, Settings and About. Exit closes the app; the inventory and the last analysis remain saved.</li>
   <li>The example lasers fill in the fields together with their units. If an example is used as a starting point and the values are changed, the units
   remain as set by the example; the unit of every field should therefore be checked separately.</li>
   <li>To keep the screen calm, explanations are hidden; they are opened by tapping <span class="mono">i</span> next to a field or the <b>Explanation</b> line
   in the results. In Settings (⋮ → Settings) the theme (light or dark), the language (Turkish or English) and showing all explanations can be selected;
-  the choices are stored on this device. On first start the theme follows the appearance setting of the device at that moment.</li>
+  the choices are stored on this device. On first start the theme follows the appearance setting of the device at that moment; later changes of
+  the device setting do not change the selected theme. In the Android app, confirmation dialogs, drop-down lists and the system bars follow this choice too.</li>
 </ol>
 
 <h3>Reading the distance–OD chart</h3>

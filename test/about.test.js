@@ -80,10 +80,58 @@ test('Android: uygulama adı "Laser Safety Analysis"; köprüde ekran ölçüsü
   const strings = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'values', 'strings.xml'), 'utf8');
   assert.match(strings, /<string name="app_name">Laser Safety Analysis<\/string>/);
   const kt = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'quarka', 'lazeremniyet', 'MainActivity.kt'), 'utf8');
-  for (const fn of ['saveFile', 'setUi', 'print', 'screenMetrics', 'testScreen', 'appInfo']) {
+  for (const fn of ['saveFile', 'setUi', 'print', 'screenMetrics', 'testScreen', 'appInfo', 'exit']) {
     assert.match(kt, new RegExp('@JavascriptInterface\\s+fun ' + fn + '\\('), fn);
   }
   assert.match(kt, /FLAG_KEEP_SCREEN_ON/);
+});
+
+test('Android: ☰ → Çıkış uygulamayı kapatır; düğme yalnız köprüde exit varken görünür (PC\'de gizli)', () => {
+  const kt = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'quarka', 'lazeremniyet', 'MainActivity.kt'), 'utf8');
+  const ex = kt.slice(kt.indexOf('fun exit('));
+  assert.match(ex.slice(0, ex.indexOf('\n        }\n')), /runOnUiThread \{ finishAndRemoveTask\(\) \}/);
+  assert.doesNotMatch(kt, /killProcess|exitProcess|System\.exit/, 'süreç öldürülmez: bekleyen kayıtlar yazılır');
+  const app = fs.readFileSync(path.join(UI, 'app.js'), 'utf8');
+  const w = app.slice(app.indexOf("typeof bridge.exit === 'function'"));
+  assert.ok(w.length < app.length, 'düğme yalnız exit köprüsü varken açılır');
+  const body = w.slice(0, w.indexOf('\n    }\n'));
+  assert.match(body, /\[data-android-only\]/);
+  assert.match(body, /recalc\(\);[\s\S]*bridge\.exit\(\)/, 'çıkmadan önce son oturum kaydı yazılır');
+  LE.i18n.setLang('en');
+  try {
+    assert.equal(LE.i18n.T('Çıkış'), 'Exit');
+  } finally {
+    LE.i18n.setLang('tr');
+  }
+});
+
+test('Android: kabuk teması cihazın gece modunu değil uygulama içi Açık/Koyu seçimini izler; renkler css/app.css ile aynı', () => {
+  const RES = path.join(ROOT, 'android', 'app', 'src', 'main', 'res');
+  assert.ok(!fs.existsSync(path.join(RES, 'values-night')), 'values-night yok: kabuk gece moduna göre değişmez');
+  const th = fs.readFileSync(path.join(RES, 'values', 'themes.xml'), 'utf8');
+  assert.match(th, /<style name="Theme\.LazerEmniyet" parent="android:Theme\.DeviceDefault\.Light\.NoActionBar">/);
+  assert.match(th, /<style name="Theme\.LazerEmniyet\.Dark" parent="android:Theme\.DeviceDefault\.NoActionBar">/);
+  const mf = fs.readFileSync(path.join(RES, '..', 'AndroidManifest.xml'), 'utf8');
+  assert.match(mf, /android:configChanges="[^"]*\buiMode\b/, 'gece modu değişince etkinlik yeniden kurulmaz');
+  const kt = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'quarka', 'lazeremniyet', 'MainActivity.kt'), 'utf8');
+  const builders = kt.match(/AlertDialog\.Builder\((?:[^()]|\([^()]*\))*\)/g) || [];
+  assert.ok(builders.length >= 2);
+  for (const b of builders) assert.equal(b, 'AlertDialog.Builder(this@MainActivity, dialogTheme())', 'onay pencereleri sayfa temasıyla');
+  assert.equal((kt.match(/systemDark\(\)/g) || []).length, 2, 'gece modu yalnız ilk açılışta başlangıç değeri (tanım + tek kullanım)');
+  assert.match(kt, /pageDark = if \(prefs\.contains\(KEY_PAGE_DARK\)\) prefs\.getBoolean\(KEY_PAGE_DARK, false\) else systemDark\(\)\s*\n\s*setTheme\(themeFor\(pageDark\)\)\s*\n\s*super\.onCreate/);
+  const su = kt.slice(kt.indexOf('fun setUi('));
+  assert.match(su.slice(0, su.indexOf('\n        }\n')), /rememberPageTheme\(dark\)/);
+  // başlık ve zemin renkleri: css/app.css (--head, --bg) ile aynı
+  const col = fs.readFileSync(path.join(RES, 'values', 'colors.xml'), 'utf8');
+  const c = (n) => (col.match(new RegExp('<color name="' + n + '">#([0-9A-Fa-f]{6})</color>')) || [])[1].toLowerCase();
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'app.css'), 'utf8');
+  const light = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
+  const dark = css.slice(css.indexOf(':root[data-theme="dark"] {'), css.indexOf('}', css.indexOf(':root[data-theme="dark"] {')));
+  const v = (blk, name) => (blk.match(new RegExp('--' + name + ':\\s*#([0-9a-f]{6})')) || [])[1];
+  assert.equal(c('header_bg'), v(light, 'head'));
+  assert.equal(c('page_bg'), v(light, 'bg'));
+  assert.equal(c('header_bg_dark'), v(dark, 'head'));
+  assert.equal(c('page_bg_dark'), v(dark, 'bg'));
 });
 
 test('tek dosya derlemesi: dış kaynak yok, derleme zamanı ve sürüm başlığı yazılır, lisans metni içeride', () => {

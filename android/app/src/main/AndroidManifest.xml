@@ -10,6 +10,9 @@
         yedek için uygulamadaki "JSON dışa aktar" kullanılır.
         dataExtractionRules: Android 12+ cihazlarda bazı üreticiler allowBackup=false olsa da cihazdan
         cihaza aktarım yapar; kurallar bulut yedeğini ve cihaz aktarımını tüm klasörler için kapatır.
+
+        configChanges içindeki uiMode: tema cihazın gece modunu değil uygulama içi seçimi izlediği için gece modu
+        değişince etkinlik yeniden kurulmaz (sayfa yeniden yüklenmez, açık pencere ya da Amsler testi kesilmez).
     -->
     <application
         android:allowBackup="false"
@@ -22,7 +25,7 @@
         android:theme="@style/Theme.LazerEmniyet">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

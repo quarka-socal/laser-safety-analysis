@@ -18,10 +18,11 @@ Lazer emniyet gözlüğü seçimi, deri korumasının belirlenmesi ve lazer kayn
   öneriler için [OKUBENI.md](OKUBENI.md) → "Kayıtlar ve dosya yolu".
   Linux'ta uygulama menüsü ve masaüstü kısayolu için kaynak koddaki `tools/kisayol-kur.sh`.
 - `SHA256SUMS.txt`: dosyaların bütünlüğünü `sha256sum -c SHA256SUMS.txt` ile doğrulayabilirsiniz.
-- APK imza sertifikası: `CN=S.OCAL, O=Laser Safety Analysis`, SHA-256
-  `e8c9cbff9fd9026be0522150d81a7f0a21884c2d431b88c9816b5cf23687dda0` (`apksigner verify --print-certs` ile denetlenir).
-  Bundan önce elle dağıtılan geliştirme sürümleri farklı anahtarla imzalıdır: önce kaldırıp sonra kurun (envanteri JSON
-  olarak dışa aktarmayı unutmayın).
+- APK imza sertifikası (1.6.0'dan itibaren): `C=US, O=Android, CN=Android Debug`, SHA-256
+  `09014ea88483b89050e6a622fd596a93350806323ba794db1588340b1ed4ea00` (`apksigner verify --print-certs` ile denetlenir).
+  APK, geliştiricinin Android hata ayıklama anahtarıyla imzalanmış dağıtım (release) derlemesidir; uygulamanın kendisi hata
+  ayıklanamaz. Telefonunuzda farklı anahtarla imzalı bir sürüm varsa (ör. eski GitHub sürümü 1.5.2, `CN=S.OCAL`) üzerine
+  kurulmaz: önce **Envanter → JSON dışa aktar** ile yedek alın, uygulamayı kaldırın, 1.6.0'ı kurun ve JSON'u içe aktarın.
 
 ## Özellikler
 
@@ -48,7 +49,9 @@ node --test test/*.test.js       # testler (Node 18 ve üstü)
 node tools/build-single.js       # tek dosya: dist/LazerEmniyet.html
 ```
 
-Android derlemesi, imzalama ve doğrulama: [OKUBENI.md](OKUBENI.md) → "Android sürümü".
+Android derlemesi, imzalama ve doğrulama: [OKUBENI.md](OKUBENI.md) → "Android sürümü". Yöntem, doğrulama ve klasör yapısı da
+OKUBENI.md'dedir. Geliştirmek için depoyu çatallayıp (fork) değişikliğinizi pull request olarak gönderebilirsiniz; hesap
+motorundaki her değişiklikte bütün testlerin geçmesi ve açılış öz-denetiminin 64/64 kalması beklenir.
 
 ## Lisans
 
@@ -66,7 +69,11 @@ fibre hazards, including viewing a fibre tip through a magnifier or microscope) 
 - **PC**: a single HTML file that runs offline in a browser; tested with Firefox on Linux and Chrome on Windows. Chrome shares
   the saved data of all local HTML files, so keep a single copy of the program and do not open untrusted local HTML files in the same Chrome profile.
 - Turkish and English user interface. Downloads are on the [Releases](../../releases) page.
-- APK signing certificate SHA-256: `e8c9cbff9fd9026be0522150d81a7f0a21884c2d431b88c9816b5cf23687dda0` (CN=S.OCAL).
+- APK signing certificate SHA-256 (from 1.6.0): `09014ea88483b89050e6a622fd596a93350806323ba794db1588340b1ed4ea00`
+  (`CN=Android Debug`: a non-debuggable release build signed with the developer's Android debug key). Version 1.5.2 was signed
+  with a different key (`CN=S.OCAL`); if it is installed, export the inventory as JSON, uninstall it, install 1.6.0 and import the JSON.
+- Development: the source is the HTML/JS files and the `android/` folder; run `node --test test/*.test.js` and
+  `node tools/build-single.js` (Node 18+). Fork the repository and send changes as pull requests.
 - Security assessment: [GUVENLIK.md](GUVENLIK.md) (Turkish).
 
 Results depend on the data entered and do not replace the assessment of a competent laser safety officer.

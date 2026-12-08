@@ -290,6 +290,19 @@
     });
     $('btn-about').addEventListener('click', () => showAbout());
     $('btn-amsler').addEventListener('click', () => LE.amsler.open());
+
+    // ☰ → Çıkış yalnız Android uygulamasında görünür: PC'de tarayıcı sekmesi betikle kapatılamaz.
+    const bridge = root.LazerAndroid;
+    if (bridge && typeof bridge.exit === 'function') {
+      for (const el of document.querySelectorAll('[data-android-only]')) el.classList.remove('hidden');
+      $('btn-exit').addEventListener('click', () => {
+        closeDrawer();
+        // bekleyen hesap hemen yapılır; son oturum (form) kaydı onunla yazılır
+        clearTimeout(timer);
+        recalc();
+        try { bridge.exit(); } catch (e) { /* eski kabuk */ }
+      });
+    }
   }
 
   function wire() {

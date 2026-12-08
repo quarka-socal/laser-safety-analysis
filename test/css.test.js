@@ -77,9 +77,14 @@ test('menüler: ☰ çekmecesinde öz-denetim, komutlar ve Amsler Grid testi; �
   const i = html.indexOf('<dialog id="drawer"');
   assert.ok(i >= 0, 'çekmece bir <dialog>');
   const drawer = html.slice(i, html.indexOf('</dialog>', i));
-  for (const id of ['selftest', 'drawer-ver', 'btn-new', 'btn-examples', 'menu-examples', 'btn-save', 'btn-inventory', 'btn-report', 'btn-amsler']) {
+  for (const id of ['selftest', 'drawer-ver', 'btn-new', 'btn-examples', 'menu-examples', 'btn-save', 'btn-inventory', 'btn-report', 'btn-amsler', 'btn-exit']) {
     assert.ok(drawer.includes('id="' + id + '"'), id);
   }
+  // Çıkış en altta ve yalnız Android uygulamasında görünür: kaynakta (PC) ayırıcısıyla birlikte gizli
+  assert.ok(drawer.indexOf('id="btn-exit"') > drawer.indexOf('id="btn-amsler"'), 'Çıkış, Amsler testinin altında');
+  const only = [...drawer.matchAll(/<(\w+)([^>]*)\bdata-android-only\b([^>]*)>/g)];
+  assert.deepEqual(only.map((m) => m[1]), ['hr', 'button']);
+  for (const m of only) assert.match(m[2] + m[3], /class="[^"]*\bhidden\b/, m[1] + ' varsayılanda gizli');
   const j = html.indexOf('id="menu-more"');
   const more = html.slice(j, html.indexOf('</header>'));
   assert.deepEqual([...more.matchAll(/id="(btn-[a-z]+)"/g)].map((m) => m[1]), ['btn-help', 'btn-settings', 'btn-about']);
