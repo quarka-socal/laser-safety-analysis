@@ -29,32 +29,7 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f131a;
-    --panel: #171c25;
-    --panel-2: #1c2230;
-    --ink: #e6e9ef;
-    --muted: #9aa3b3;
-    --line: #2a3242;
-    --line-strong: #3a4458;
-    --accent: #7ea2ff;
-    --accent-soft: #1d2a4a;
-    --on-accent: #0b1020;
-    --danger: #ff8a80;
-    --danger-bg: #3a1618;
-    --warn: #ffc266;
-    --warn-bg: #3a2a10;
-    --ok: #7fd99a;
-    --ok-bg: #12301c;
-    --info: #9cc2ff;
-    --info-bg: #15243c;
-    --scint: #d59cf0;
-    --head: #0b0e14;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-    color-scheme: dark;
-  }
-}
+/* Tema yalnız açık (varsayılan :root) ya da koyudur (data-theme="dark"); sayfa açılırken betik özniteliği her zaman yazar. */
 :root[data-theme="dark"] {
   --bg: #0f131a; --panel: #171c25; --panel-2: #1c2230; --ink: #e6e9ef; --muted: #9aa3b3;
   --line: #2a3242; --line-strong: #3a4458; --accent: #7ea2ff; --accent-soft: #1d2a4a; --on-accent: #0b1020;

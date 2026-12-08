@@ -172,6 +172,19 @@
       if (cls === 'ok') cls = 'warn';
       lines.push(T('Deri için tehlikeli: deri MPE\'sinin {0} katı; deri tehlike mesafesi (NSHD) <b>{1}</b>.', U.fmt(o.skin.timesMPE, 3), distOrNone(o.skin.nshd, o.skin.nshdInf)));
     }
+    if (o.lens && (o.lens.nohd > 0 || o.lens.inf || (o.lens.skin && o.lens.skin.nshd > 0))) {
+      if (cls === 'ok') cls = 'warn';
+      lines.push(T('Mercekli düzende (f = {0}) tehlike mesafeleri odaktan: göz <b>{1}</b>, deri <b>{2}</b>.', U.fmtDist(Math.abs(o.lens.f)) + (o.lens.negative ? ' ' + T('ıraksak') : ''),
+        distOrNone(o.lens.nohd, o.lens.inf), o.lens.skin ? distOrNone(o.lens.skin.nshd, o.lens.skin.inf) : '—'));
+    }
+    if (o.fiber) {
+      const A = o.fiber.aid;
+      const aidTxt = A && A.applicable ? ' ' + T('{0} bakışta gerekli OD <b>{1}</b>.', A.type === 'micro' ? T('Mikroskopla') : T('Büyüteçle'), U.fmtOD(A.od)) : '';
+      if (o.fiber.nohd > 0 || (A && A.applicable && A.ratio > 1)) {
+        if (cls === 'ok') cls = 'warn';
+        lines.push(T('Fiber ucundan göz tehlike mesafesi <b>{0}</b>.', distOrNone(o.fiber.nohd, o.fiber.inf)) + aidTxt);
+      }
+    }
     return '<div class="verdict ' + cls + '"><h2>' + title + '</h2>' + lines.map((l) => '<p>' + l + '</p>').join('') + '</div>';
   }
 
@@ -508,7 +521,7 @@
     const over = w.en207.some((i) => i.over);
     return fold('eyewear', T('Göz koruyucu seçimi'), '<span class="mono">' + esc(w.marking) + '</span>' + (over ? ' ⚠' : ''), '' +
       '<div><span class="marking">' + esc(w.marking) + '</span></div>' +
-      more('<p class="note">' + T('EN 207 işaretlemesi: mod harfi, dalga boyu (nm), koruma seviyesi. Gözlük ve çerçeve bu değerlerin <b>tümünü</b> sağlamalıdır.') + '</p>') +
+      more('<p class="note">' + T('EN 207 işaretlemesi; çalışma modu harfinden (D, I, R, M), dalga boyundan (nm) ve koruma seviyesinden (LB) oluşur. Gözlüğün filtresi ve çerçevesi listelenen işaretlemelerin <b>tümünü</b> sağlamalıdır; tekrarlı darbede hem darbe (I/R/M) hem ortalama güç (D) seviyesi gereklidir. Seviyeler gözlükteki ışının 1/e kesit alanına göre hesaplanır.') + '</p>') +
       '<div class="tablewrap"><table class="t"><thead><tr><th>' + T('Mod') + '</th><th>' + T('Yoğunluk') + '</th><th>' + T('Esas') + '</th><th>' + T('Seviye') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<p class="note">' + T('Gözlükteki ışın: {0} {1} mm (1/e), alan {2} mm².', where, U.fmt(w.sec.dx * 1e3, 3) + (w.sec.dy !== w.sec.dx ? ' × ' + U.fmt(w.sec.dy * 1e3, 3) : ''), U.fmt(w.A * 1e6, 3)) + '</p>' +
       en208 +
@@ -613,21 +626,59 @@
 
   function lensCard(o) {
     const L = o.lens;
-    return fold('lens', T('Mercek (lens-on-laser)'), 'NOHD ' + distOrNone(L.nohd, L.inf), '<table class="t kv"><tbody>' +
-      '<tr><td>' + T('Odaktan tehlike mesafesi') + '</td><td><b>' + distOrNone(L.nohd, L.inf) + '</b></td></tr>' +
-      '<tr><td>' + T('{0}\'de gerekli OD', U.fmtDist(L.range)) + '</td><td>' + U.fmtOD(L.odAtRange) + '</td></tr>' +
-      '<tr><td>' + T('Odaktan sonra ıraksama') + '</td><td>' + U.fmt(L.beam.phix * 1e3, 4) + ' mrad (1/e)</td></tr>' +
-      '<tr><td>' + T('Odak lekesi (≈)') + '</td><td>' + U.fmt(L.beam.dx * 1e6, 3) + ' µm</td></tr>' +
-      '</tbody></table><p class="note">' + (L.negative ? T('Iraksak mercek: mesafe sanal odak noktasından ölçülür.') : T('Mesafe odak noktasından ölçülür.')) + '</p>');
+    const rows = [];
+    const add = (k, v) => rows.push('<tr><td>' + k + '</td><td>' + v + '</td></tr>');
+    const atPeak = L.negative ? T('mercek çıkışında') : T('odakta');
+    add(L.negative ? T('Göz tehlike mesafesi (sanal odaktan)') : T('Göz tehlike mesafesi (odaktan)'), '<b>' + distOrNone(L.nohd, L.inf) + '</b>');
+    add(T('Göz tehlike mesafesi (mercekten)'), distOrNone(L.nohdFromLens, L.inf));
+    add(T('Gerekli OD, {0}', atPeak), U.fmtOD(L.odPeak));
+    add(T('Gerekli OD, odaktan {0} mesafede', U.fmtDist(L.range)), U.fmtOD(L.odAtRange));
+    if (L.skin) {
+      add(L.negative ? T('Deri tehlike mesafesi (sanal odaktan)') : T('Deri tehlike mesafesi (odaktan)'), distOrNone(L.skin.nshd, L.skin.inf));
+      add(T('Deri tehlike mesafesi (mercekten)'), distOrNone(L.skin.nshdFromLens, L.skin.inf));
+      add(T('Deri MPE katı, {0}', atPeak), L.skin.timesPeak > 1 ? '<b>' + U.fmt(L.skin.timesPeak, 3) + '</b>' : U.fmt(L.skin.timesPeak, 3));
+    }
+    if (L.peak.E !== null) add(o.input.mode === 'rp' ? T('Tepe ışınım, {0} (ortalama güçle)', atPeak) : T('Tepe ışınım, {0}', atPeak), U.fmt(L.peak.E * 1e-4, 3) + ' W/cm²');
+    if (L.peak.H !== null) add(T('Tepe ışınım maruziyeti, {0} (darbe başına)', atPeak), U.fmt(L.peak.H * 1e-4, 3) + ' J/cm²');
+    add(T('Odaktan sonraki ıraksama (1/e tam açı)'), U.fmt(L.beam.phix * 1e3, 4) + ' mrad');
+    add(T('Odak lekesi (≈, 1/e)'), U.fmt(L.beam.dx * 1e6, 3) + ' µm · M² = ' + U.fmt(L.m2, 3) + (L.m2Given ? '' : T(' (varsayılan, muhafazakâr)')));
+    const where = L.negative
+      ? T('Iraksak mercek: mesafeler sanal odaktan ölçülür; mercekten ölçülen karşılık |f| kadar kısadır. En yüksek gerçek maruziyet mercek çıkışındadır.')
+      : T('Mesafeler odak noktasından ölçülür; mercekten ölçülen karşılık f kadar uzundur. En yüksek maruziyet odaktadır.');
+    const method = T('Odaktan sonraki ışın Gauss kabul edilir ve 2·atan(b / 2f) tam açısıyla ıraksar. Tehlike mesafeleri ölçüm açıklığı üzerinden ortalanmış ışınımla bulunur: ışın o mesafede açıklıktan çok büyükse göz tehlike mesafesi ANSI Z136.1 mercek formülüne, (f / b)·√(4·Φ / (π·MPE)), eşit olur; düşük güçte ışın açıklık boyutunda kaldığından formülden kısa çıkar. Odak lekesi d₀ ≈ 2·M²·λ·f / (π·b) (1/e) yalnız odak çevresindeki değerleri etkiler. Göz ve deri maruziyeti kendi ölçüm açıklıklarıyla hesaplanır; ışın açıklıktan küçükse gücün tamamı açıklığa girer. Odak çevresindeki yanıcı malzemeler tutuşabilir; tepe ışınım bu değerlendirme için bilgi olarak verilmiştir.');
+    return fold('lens', T('Mercek (lens-on-laser)'), T('göz {0} · deri {1}', distOrNone(L.nohd, L.inf), L.skin ? distOrNone(L.skin.nshd, L.skin.inf) : '—'),
+      '<table class="t kv"><tbody>' + rows.join('') + '</tbody></table><p class="note">' + where + '</p>' + more('<p class="note">' + method + '</p>', T('Yöntem')));
   }
 
   function fiberCard(o) {
     const F = o.fiber;
-    return fold('fiber', T('Fiber optik çıkış'), 'NOHD ' + distOrNone(F.nohd, F.inf), '<table class="t kv"><tbody>' +
-      '<tr><td>' + T('Fiber ucundan NOHD') + '</td><td><b>' + distOrNone(F.nohd, F.inf) + '</b></td></tr>' +
-      '<tr><td>' + T('{0}\'de gerekli OD', U.fmtDist(F.range)) + '</td><td>' + U.fmtOD(F.odAtRange) + '</td></tr>' +
-      '<tr><td>' + T('Iraksama (1/e tam açı)') + '</td><td>' + U.fmt(F.beam.phix * 1e3, 4) + ' mrad</td></tr>' +
-      '</tbody></table>' + more('<p class="note">' + (F.type === 'multi' ? T('Çok modlu: ANSI yaklaşımı, NA %5 yoğunluk noktasında (φ₆₃ = 2·NA/1,7).') : T('Tek modlu: Gauss uzak alan, θ = λ/(π·w₀).')) + '</p>', T('Yöntem')));
+    const rows = [];
+    const add = (k, v) => rows.push('<tr><td>' + k + '</td><td>' + v + '</td></tr>');
+    add(T('Fiber ucundan NOHD'), '<b>' + distOrNone(F.nohd, F.inf) + '</b>');
+    add(T('Gerekli OD, fiber ucundan {0} mesafede', U.fmtDist(F.range)), U.fmtOD(F.odAtRange));
+    add(T('Iraksama (1/e tam açı)'), U.fmt(F.beam.phix * 1e3, 4) + ' mrad');
+    const A = F.aid;
+    let aidNote = '';
+    if (A) {
+      const nm = A.type === 'micro' ? T('Mikroskopla bakış') : T('Büyüteçle bakış');
+      if (!A.applicable) {
+        aidNote = '<p class="note">' + T('{0}: bu dalga boyunda değerlendirilmez; cam optikler 302,5 nm altını ve 4 µm üstünü geçirmez.', nm) + '</p>';
+      } else {
+        add(T('{0}: gerekli OD', nm), '<b>' + U.fmtOD(A.od) + '</b>' + (A.ratio > 1 ? ' ⚠' : ''));
+        add(T('{0}: maruziyet / MPE', nm), U.fmt(A.ratio, 3));
+        add(T('Toplama yarı açısı · etkin NA'), U.fmt(A.thetaDeg, 3) + '° · ' + U.fmt(A.NAeff, 3));
+        add(T('Toplanan güç oranı · geçirgenlik'), U.fmtPct(A.frac) + ' · ' + U.fmtPct(A.tau));
+        aidNote = '<p class="note">' + (A.ratio > 1
+          ? T('{0} MPE\'yi aşar: fiber ucu yalnız lazer kapalıyken ya da uygun filtreli inceleme aletiyle incelenmelidir.', nm)
+          : T('{0} MPE\'yi aşmaz.', nm)) + '</p>';
+      }
+    }
+    const method = (F.type === 'multi'
+      ? T('Çok modlu fiber (ANSI Z136.1 yaklaşımı): NA açısında yoğunluk tepe değerin yaklaşık %5\'idir; 1/e tam ıraksama φ = 2·NA / 1,7. NOHD, ışın o mesafede ölçüm açıklığından çok büyükse (1,7 / NA)·√(Φ / (π·MPE)) formülüne eşittir; düşük güçte açıklık ortalaması nedeniyle formülden kısadır.')
+      : T('Tek modlu fiber: Gauss uzak alan, 1/e² yarı açısı θ = 2·λ / (π·MFD). NOHD, ışın o mesafede ölçüm açıklığından çok büyükse (MFD / λ)·√(π·Φ / (2·MPE)) formülüne eşittir; düşük güçte açıklık ortalaması nedeniyle formülden kısadır.')) +
+      (A ? ' ' + T('Optik aletle bakışta maruziyet = Φ·τ·(toplama konisindeki güç oranı) / (ölçüm açıklığının alanı); mikroskopta sin θ = NA, büyüteçte tan θ = min(D_açıklık, D_büyüteç) / (2·f).') : '');
+    const hint = 'NOHD ' + distOrNone(F.nohd, F.inf) + (A && A.applicable ? ' · ' + (A.type === 'micro' ? T('mikroskop') : T('büyüteç')) + ' OD ' + U.fmtOD(A.od) : '');
+    return fold('fiber', T('Fiber optik çıkış'), hint, '<table class="t kv"><tbody>' + rows.join('') + '</tbody></table>' + aidNote + more('<p class="note">' + method + '</p>', T('Yöntem')));
   }
 
   function factorsCard(o) {
@@ -695,6 +746,9 @@
     a.push(o.input.mu > 0 ? T('Atmosferik zayıflama: μ = {0} 1/km.', U.fmt(o.input.mu * 1e3, 3)) : T('Atmosferik zayıflama yok sayıldı (muhafazakâr).'));
     a.push(o.eye.scint ? T('Atmosferik türbülans (sintilasyon) payı: ışınım ×{0} (+{1} OD), ayrı NOHD ve gözlük önerisi olarak verildi; standart değerler payısızdır.', o.eye.scint.factor, o.eye.scint.odPlus) : T('Atmosferik türbülans (sintilasyon) payı uygulanmadı.'));
     if (o.input.mode === 'rp') a.push(T('Tekrarlı darbe: Kural 1, Kural 2 (tüm alt gruplar) ve retina için Kural 3 birlikte uygulanır; en kısıtlayıcı olan belirler.'));
+    if (o.lens) a.push(T('Mercek: odaktan sonraki ışın Gauss kabul edildi; odak lekesi M² = {0} ile hesaplandı{1}.', U.fmt(o.lens.m2, 3), o.lens.m2Given ? '' : T(' (veri sayfası değeri girilmedi; muhafazakâr)')));
+    if (o.fiber) a.push(T('Fiber: lazerin tüm gücünün fiberden çıktığı ve fiber ucunun nokta kaynak olduğu varsayıldı.') +
+      (o.fiber.aid && o.fiber.aid.applicable ? ' ' + T('Optik aletle bakışta toplanan gücün tamamının ölçüm açıklığına girdiği varsayıldı (geçirgenlik {0}).', U.fmtPct(o.fiber.aid.tau)) : ''));
     if (o.eyewear) a.push(T('EN 207: yoğunluklar gözlükteki ışının 1/e kesit alanıyla; tekrarlı darbede 400–1400 nm için N^¼ düzeltmesi (N = f × {0} s).', o.eyewear.window));
     a.push(T('Bu değerlendirme tek dalga boyu içindir. Taramalı ışınlar, çoklu dalga boyları ve sınıflandırma (AEL) kapsam dışıdır.'));
     return a;

@@ -21,13 +21,17 @@
   // Görünüm ayarları: tema, dil, açıklamalar (bu cihazda saklanır)
   // ---------------------------------------------------------------------------
   const KEY_PREFS = 'lazerEmniyet.ayarlar.v1';
-  const DEFAULT_PREFS = { theme: 'system', lang: 'tr', help: 'tap' };
-  const CHOICES = { theme: ['system', 'light', 'dark'], lang: ['tr', 'en'], help: ['tap', 'always'] };
+  const CHOICES = { theme: ['light', 'dark'], lang: ['tr', 'en'], help: ['tap', 'always'] };
+
+  /** Tema yalnız açık ya da koyudur. Kayıt yoksa (ilk açılış ya da eski "sistem" kaydı) cihazın o anki ayarı başlangıç değeridir. */
+  function deviceTheme() {
+    return root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
 
   function loadPrefs() {
     let p = {};
     try { p = JSON.parse(root.localStorage.getItem(KEY_PREFS) || '{}') || {}; } catch (e) { p = {}; }
-    const out = Object.assign({}, DEFAULT_PREFS);
+    const out = { theme: deviceTheme(), lang: 'tr', help: 'tap' };
     for (const k in CHOICES) if (CHOICES[k].indexOf(p[k]) >= 0) out[k] = p[k];
     return out;
   }
@@ -37,11 +41,15 @@
   }
 
   LE.prefs = loadPrefs();
+  // İlk açılışta (ya da eski sürümün "sistem" kaydında) belirlenen tema kaydedilir; sonradan cihaz
+  // ayarı değişse de seçim kendiliğinden değişmez.
+  try {
+    const saved = JSON.parse(root.localStorage.getItem(KEY_PREFS) || '{}') || {};
+    if (CHOICES.theme.indexOf(saved.theme) < 0) savePrefs();
+  } catch (e) { /* depolama kapalı */ }
 
   function isDark() {
-    if (LE.prefs.theme === 'dark') return true;
-    if (LE.prefs.theme === 'light') return false;
-    return !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches);
+    return LE.prefs.theme === 'dark';
   }
 
   /** Statik metinler: data-i18n (metin), data-i18n-ph (placeholder), data-i18n-title, data-i18n-aria. */
@@ -59,8 +67,7 @@
   function applyPrefs(first) {
     const p = LE.prefs;
     const html = document.documentElement;
-    if (p.theme === 'system') html.removeAttribute('data-theme');
-    else html.setAttribute('data-theme', p.theme);
+    html.setAttribute('data-theme', p.theme === 'dark' ? 'dark' : 'light');
     html.lang = p.lang;
     LE.i18n.setLang(p.lang);
     document.body.classList.toggle('help-always', p.help === 'always');
@@ -142,11 +149,6 @@
     buildExamples();
     wire();
     recalc();
-    if (root.matchMedia) {
-      const mq = root.matchMedia('(prefers-color-scheme: dark)');
-      const onChange = () => { if (LE.prefs.theme === 'system') applyPrefs(true); };
-      if (mq.addEventListener) mq.addEventListener('change', onChange);
-    }
     if (!LE.store.isPersistent()) toast(T('Tarayıcı yerel deposu kullanılamıyor: kayıtlar oturum kapanınca kaybolur. JSON dışa aktarmayı kullanın.'), 6000);
   }
 
@@ -210,7 +212,10 @@
     LE.form.sectionHint('diffuse', out && out.ok && out.diffuse ? 'NHZ ' + LE.render.distOrNone(out.diffuse.eye.nhz, out.diffuse.eye.inf) : (g('dr_on') ? '' : T('kapalı')));
     const lf = [];
     if (out && out.ok && out.lens) lf.push(T('Mercek {0}', LE.render.distOrNone(out.lens.nohd, out.lens.inf)));
-    if (out && out.ok && out.fiber) lf.push(T('Fiber {0}', LE.render.distOrNone(out.fiber.nohd, out.fiber.inf)));
+    if (out && out.ok && out.fiber) {
+      const A = out.fiber.aid;
+      lf.push(T('Fiber {0}', LE.render.distOrNone(out.fiber.nohd, out.fiber.inf)) + (A && A.applicable ? ' · ' + (A.type === 'micro' ? T('mikroskop') : T('büyüteç')) + ' OD ' + U.fmtOD(A.od) : ''));
+    }
     LE.form.sectionHint('lensfiber', lf.join(' · '));
     LE.form.sectionHint('skinew', out && out.ok && out.eyewear ? out.eyewear.marking : '');
     LE.form.sectionHint('ident', (g('name') || '') + (currentId ? T(' · kayıtlı') : ''));

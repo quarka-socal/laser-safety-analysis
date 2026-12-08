@@ -149,6 +149,25 @@ test('fiber: çok modlu NOHD = (1,7/NA)·√(Φ/(π·MPE))', () => {
   assert.ok(o.fiber.nohd <= (1.7 / 0.2) * Math.sqrt(1 / (Math.PI * 1000)));
 });
 
+test('fiber ve mercek, düşük güç: tehlike mesafesi açıklık ortalamalı kapalı çözüme eşit, tepe ışınımlı formülden kısa', () => {
+  // 632,8 nm, 1 mW, 0,25 s: E_MPE = 18·t^0,75 / t W/m²; 7 mm açıklıkta 1/e Gauss ışın için
+  // P·(1 − exp(−(D/d)²)) / (π·D²/4) = E_MPE → d; mesafe = d / φ (yardım metnindeki örnek: 1,37 cm, formül 2,73 cm)
+  const E = (18 * Math.pow(0.25, 0.75)) / 0.25;
+  const D = 7e-3;
+  const P = 1e-3;
+  const d = D / Math.sqrt(-Math.log(1 - (E * Math.PI * D * D) / 4 / P));
+  const base = { limits: 'icnirp', lambda: 632.8, mode: 'cw', P, T: 0.25, beam: gauss(1e-3, 1e-3) };
+  const f = A.analyze(Object.assign({}, base, { fiber: { type: 'multi', NA: 0.22, range: 1 } }));
+  const phiF = (2 * 0.22) / 1.7;
+  near(f.fiber.nohd, d / phiF, 1e-6);
+  near(f.fiber.nohd, 0.0137, 5e-3);
+  near((1.7 / 0.22) * Math.sqrt(P / (Math.PI * E)), 0.0273, 5e-3);
+  const b = 5e-3;
+  const l = A.analyze(Object.assign({}, base, { lens: { f: 0.1, b, range: 1 } }));
+  near(l.lens.nohd, d / (2 * Math.atan(b / 0.2)), 1e-4);
+  assert.ok(l.lens.nohd < (0.1 / b) * Math.sqrt((4 * P) / (Math.PI * E)));
+});
+
 test('geçersiz girişler hata verir, hesap yapılmaz', () => {
   const bad = [
     { lambda: 150, mode: 'cw', P: 1, T: 1, beam: gauss(1e-3, 1e-3) },
@@ -200,4 +219,87 @@ test('her analiz sonucu sonlu ve tutarlı (rastgele 300 giriş)', () => {
     assert.ok(o.eye.at0.od + 1e-9 >= o.eye.odAtRange, 'çıkıştaki OD ≥ mesafedeki OD');
     assert.ok(o.eye.nohd >= 0);
   }
+});
+
+// ---------------------------------------------------------------------------
+// 1.6.0 — mercek (M², deri, mercekten mesafe) ve fiber ucuna optik aletle bakış
+// ---------------------------------------------------------------------------
+const ansiLens = (f, b, P, E) => (f / b) * Math.sqrt((4 * P) / (Math.PI * E));
+
+test('mercek: OSHA Teknik El Kitabı Nd:YAG örneği (100 W, f = 25,4 mm, b = 6,3 mm)', () => {
+  // OSHA, 10 s ölçütü (MPE 5,1 mW/cm²) için 6,3 m verir; kapalı formül bu MPE ile 6,37 m
+  near(ansiLens(0.0254, 6.3e-3, 100, 51), 6.37, 0.005);
+  const o = A.analyze({ limits: 'icnirp', lambda: 1064, mode: 'cw', P: 100, T: 10, beam: gauss(2e-3, 2e-3), lens: { f: 0.0254, b: 6.3e-3, range: 1 } });
+  const formula = ansiLens(0.0254, 6.3e-3, 100, 50); // motorun MPE'si: 50 W/m²
+  near(o.lens.nohd, formula, 0.01);
+  assert.ok(o.lens.nohd >= formula, '2·atan(b/2f) < b/f: motor kapalı formülden kısa değil');
+  near(o.lens.nohdFromLens, o.lens.nohd + 0.0254, 1e-9);
+});
+
+test('mercek: ıraksak mercekte mesafe sanal odaktan; mercekten karşılığı |f| kadar kısa', () => {
+  const o = A.analyze({ limits: 'aord', lambda: 1064, mode: 'rp', Q: 0.1, tau: 20e-9, f: 20, T: 10, beam: gauss(0.01, 1e-3), lens: { f: -0.05, b: 0.01, range: 1 } });
+  assert.equal(o.lens.negative, true);
+  near(o.lens.nohdFromLens, o.lens.nohd - 0.05, 1e-9);
+  assert.equal(o.lens.rPeak, 0.05, 'en yüksek gerçek maruziyet mercek çıkışında');
+});
+
+test('mercek: M² girilmezse 1 alınır; M² odaktaki OD\'yi değiştirir, tehlike mesafesini değiştirmez', () => {
+  const base = { limits: 'icnirp', lambda: 10600, mode: 'sp', Q: 1, tau: 100e-9, beam: gauss(12.7e-3, 1.06e-3) };
+  const d = A.analyze(Object.assign({}, base, { lens: { f: 0.15, b: 12.7e-3, range: 0 } }));
+  const m15 = A.analyze(Object.assign({}, base, { lens: { f: 0.15, b: 12.7e-3, range: 0, m2: 15 } }));
+  assert.equal(d.lens.m2, 1);
+  assert.equal(m15.lens.m2, 15);
+  near(d.lens.beam.dx, (2 * 10600e-9 * 0.15) / (Math.PI * 12.7e-3), 1e-9);
+  assert.ok(d.lens.odPeak > m15.lens.odPeak + 1, 'M² = 1 odakta daha yüksek OD (muhafazakâr)');
+  near(d.lens.nohd, m15.lens.nohd, 1e-3);
+  // eski sürümdeki gibi ana ışından türetilen M² kullanılmaz
+  const withDerived = A.analyze(Object.assign({}, base, { m2: 40, lens: { f: 0.15, b: 12.7e-3, range: 0 } }));
+  assert.equal(withDerived.lens.m2, 1);
+});
+
+test('mercek: deri tehlike mesafesi kapalı formülle tutarlı; odakta deri MPE katı ve tepe ışınım verilir', () => {
+  const P = 1000;
+  const o = A.analyze({ limits: 'icnirp', lambda: 1070, mode: 'cw', P, T: 10, Tskin: 10, beam: gauss(7.07e-3, 1.41e-3), lens: { f: 0.15, b: 7.07e-3, range: 1 } });
+  const c = o.lens.skin.crit;
+  const E = c.limitH / c.t;
+  const phi = 2 * Math.atan(7.07e-3 / 0.3);
+  near(o.lens.skin.nshd, Math.sqrt((4 * P) / (Math.PI * E)) / phi, 0.02);
+  assert.ok(o.lens.skin.timesPeak > 1e6);
+  near(o.lens.peak.E, (4 * P) / (Math.PI * o.lens.beam.dx * o.lens.beam.dy), 1e-9);
+  assert.equal(o.lens.peak.H, null);
+});
+
+test('fiber: tek modlu NOHD = (MFD/λ)·√(π·Φ/(2·MPE))', () => {
+  const o = A.analyze({ limits: 'icnirp', lambda: 1064, mode: 'cw', P: 10, T: 10, beam: gauss(1e-3, 1e-3), fiber: { type: 'single', MFD: 6.2e-6, range: 1 } });
+  near(o.fiber.nohd, (6.2e-6 / 1064e-9) * Math.sqrt((Math.PI * 10) / (2 * 50)), 2e-3);
+});
+
+test('fiber ucuna mikroskopla bakış: NA fiber konisini kapsıyorsa toplanan gücün tamamı açıklıkta', () => {
+  const o = A.analyze({ limits: 'icnirp', lambda: 1550, mode: 'cw', P: 0.1, T: 10, beam: gauss(1e-3, 1e-3), fiber: { type: 'single', MFD: 10.4e-6, range: 0.1, aid: { type: 'micro', NA: 0.25 } } });
+  const a = o.fiber.aid;
+  assert.equal(a.applicable, true);
+  assert.equal(a.tau, 0.7, 'IR için otomatik geçirgenlik %70');
+  assert.ok(a.frac > 0.999);
+  // 1550 nm, 10 s: 1000 W/m², 3,5 mm açıklık
+  near(a.ratio, (0.7 * 0.1) / (Math.PI * 1.75e-3 * 1.75e-3) / 1000, 1e-3);
+  assert.ok(o.fiber.odAtRange === 0 && a.ratio > 1, 'çıplak gözle 10 cm\'de güvenli, mikroskopla tehlikeli');
+});
+
+test('fiber ucuna büyüteçle bakış: tan θ = min(D_açıklık, D_büyüteç)/(2f), Gauss uzak alan oranı', () => {
+  const o = A.analyze({ limits: 'icnirp', lambda: 808, mode: 'cw', P: 10, T: 10, beam: gauss(1e-3, 1e-3), fiber: { type: 'multi', NA: 0.22, range: 1, aid: { type: 'loupe', f: 0.025, D: 0.02 } } });
+  const a = o.fiber.aid;
+  const phi = (2 * 0.22) / 1.7;
+  const frac = 1 - Math.exp(-Math.pow((2 * (7e-3 / 0.05)) / phi, 2));
+  near(a.frac, frac, 1e-9);
+  const E = o.fiber.aid.crit.limitH / o.fiber.aid.crit.t;
+  near(a.ratio, (10 * 0.7 * frac) / (Math.PI * 3.5e-3 * 3.5e-3) / E, 1e-6);
+  // büyüteç çapı göz bebeğinden küçükse büyüteç sınırlar
+  const small = A.analyze({ limits: 'icnirp', lambda: 808, mode: 'cw', P: 10, T: 10, beam: gauss(1e-3, 1e-3), fiber: { type: 'multi', NA: 0.22, aid: { type: 'loupe', f: 0.025, D: 0.004 } } });
+  assert.ok(small.fiber.aid.frac < a.frac);
+});
+
+test('fiber ucuna optik aletle bakış: cam optiklerin geçirmediği dalga boyunda değerlendirilmez', () => {
+  const o = A.analyze({ limits: 'icnirp', lambda: 10600, mode: 'cw', P: 10, T: 10, beam: gauss(1e-3, 1e-3), fiber: { type: 'multi', NA: 0.22, aid: { type: 'micro', NA: 0.25 } } });
+  assert.equal(o.fiber.aid.applicable, false);
+  assert.equal(o.fiber.aid.ratio, undefined);
 });

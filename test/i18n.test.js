@@ -165,3 +165,30 @@ test('İngilizce sayı yazımı: ondalık nokta, yüzde sonda, saat "h"', () => 
     I.setLang('tr');
   }
 });
+
+test('İngilizce: mercek (yakınsak/ıraksak) ve fiber ucuna optik aletle bakış kartlarında Türkçe metin yok', () => {
+  const base = { lambda: 1064, mode: 'rp', Q: 0.1, tau: 20e-9, f: 20, T: 10, Tskin: 10, beam: gauss(0.01, 1e-3), limits: 'both', scint: { on: true, factor: 10 } };
+  const variants = [
+    { lens: { f: 0.1, b: 0.01, range: 1 } },
+    { lens: { f: -0.05, b: 0.01, range: 1, m2: 1.5 }, mode: 'cw', P: 50 },
+    { fiber: { type: 'multi', NA: 0.22, range: 1, aid: { type: 'micro', NA: 0.25 } } },
+    { fiber: { type: 'single', MFD: 6.2e-6, range: 1, aid: { type: 'loupe', f: 0.025, D: 0.02, tau: 1 } } },
+    { lambda: 10600, mode: 'cw', P: 10, fiber: { type: 'multi', NA: 0.22, range: 1, aid: { type: 'micro', NA: 0.25 } } },
+  ];
+  I.setLang('en');
+  try {
+    for (const v of variants) {
+      const o = A.analyze(Object.assign({}, base, v));
+      assert.equal(o.ok, true);
+      const box = fake();
+      LE.render.render(box, o, { formErrors: [], formWarnings: [] });
+      const st = { v: { name: 'Test', cls: '4', status: 'Aktif', spec: '1/e', date: '08.12.2026' }, u: {} };
+      const html = box.innerHTML + LE.report.build(o, st, { reportId: 'LEA-1', selftest: { passed: 64, total: 64 } });
+      assert.match(html, v.lens ? /Lens \(lens-on-laser\)/ : /Fibre optic output/);
+      assert.deepEqual(englishProblems(html), [], JSON.stringify(v));
+    }
+    assert.deepEqual(I.missing().filter((k) => /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(k)), []);
+  } finally {
+    I.setLang('tr');
+  }
+});

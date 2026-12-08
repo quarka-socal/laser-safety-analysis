@@ -17,7 +17,7 @@
   'use strict';
   const LE = (root.LE = root.LE || {});
 
-  const ENGINE_VERSION = '1.3.1';
+  const ENGINE_VERSION = '1.4.0';
 
   function defaultExposure(l) {
     if (l < 400) return 3e4;
@@ -588,7 +588,7 @@
     if (inp.diffuse) out.diffuse = analyzeDiffuse(inp, s, mu, warnings, sets);
 
     // --- mercek (lens-on-laser)
-    if (inp.lens && inp.lens.f && inp.lens.b > 0) out.lens = analyzeLens(inp, s, eyeC.list, mu, model);
+    if (inp.lens && inp.lens.f && inp.lens.b > 0) out.lens = analyzeLens(inp, s, eyeC.list, mu, model, skinC.list);
 
     // --- fiber optik
     if (inp.fiber && (inp.fiber.type === 'single' || inp.fiber.type === 'multi')) {
@@ -700,28 +700,103 @@
     };
   }
 
-  function analyzeLens(inp, s, eyeList, mu, model) {
+  /**
+   * Lazere takılı mercek (lens-on-laser). Işın odakta toplanır ve 2·atan(b/2f) tam açıyla ıraksar
+   * (ANSI Z136.1 mercek formülü: NHZ ≈ (f/b)·√(4Φ/(π·MPE))). Mesafeler odaktan ölçülür; ıraksak
+   * mercekte (f < 0) sanal odaktan. Göz yanında deri için de tehlike mesafesi verilir.
+   *
+   * Odak lekesi (1/e) ≈ 2·M²·λ·f / (π·b) yalnız mercekteki ışının M²'sine bağlıdır. Veri sayfası
+   * değeri girilmemişse M² = 1 alınır (en küçük leke, en yüksek tepe değer: muhafazakâr). Çap ×
+   * ıraksamadan türetilen değer kullanılmaz; veri sayfası ıraksaması çoğu kez bir üst sınırdır ve
+   * türetilen M² büyük çıkar, bu da odaktaki tepe değeri olduğundan düşük gösterir.
+   */
+  function analyzeLens(inp, s, eyeList, mu, model, skinList) {
     const L = inp.lens;
     const fl = Math.abs(L.f);
-    const profile = L.profile || (inp.beam && inp.beam.profile) || 'gauss';
+    // odaktan sonraki ışın, giriş profilinden bağımsız olarak Gauss kabul edilir (ANSI formülüyle aynı)
+    const profile = L.profile || 'gauss';
     const bx = L.b;
     const by = L.by > 0 ? L.by : L.b;
-    const m2 = inp.m2 > 1 ? inp.m2 : 1;
+    const m2Given = L.m2 > 0;
+    const m2 = m2Given ? Math.max(1, L.m2) : 1;
     const lam = s.l * 1e-9;
-    // odak lekesi (1/e) ≈ 2·M²·λ·f / (π·b)
     const w0x = (2 * m2 * lam * fl) / (Math.PI * bx);
     const w0y = (2 * m2 * lam * fl) / (Math.PI * by);
-    // odaktan sonra tam açı: 2·atan(b / 2f) (küçük açıda b/f; ANSI mercek formülü)
     const beam = { profile, dx: w0x, dy: w0y, phix: 2 * Math.atan(bx / (2 * fl)), phiy: 2 * Math.atan(by / (2 * fl)) };
     const ctx = { beam, model, mu, oav: { on: false } };
+    const negative = L.f < 0;
+    // en yüksek gerçek maruziyetin olduğu nokta: yakınsak mercekte odak (r = 0), ıraksak mercekte mercek çıkışı (r = |f|)
+    const rPeak = negative ? fl : 0;
+    // odaktan ölçülen mesafenin mercekten karşılığı: odak mercekten f kadar ileride, sanal odak |f| geride
+    const fromLens = (d) => (d === Infinity ? Infinity : !(d > 0) ? 0 : negative ? Math.max(0, d - fl) : d + fl);
     const ratio = (r) => intrabeamEval(eyeList, ctx, r).ratio;
     const nohd = solveDistance(ratio, 0);
     const r = L.range > 0 ? L.range : 0;
     const ev = intrabeamEval(eyeList, ctx, r);
-    return {
-      f: L.f, negative: L.f < 0, beam, nohd: nohd.d, inf: nohd.inf, range: r,
-      odAtRange: od(ev.ratio), crit: ev.gov.c, sec: ev.sec,
+    const evPeak = intrabeamEval(eyeList, ctx, rPeak);
+    let skin = null;
+    if (skinList && skinList.length) {
+      const sr = (x) => intrabeamEval(skinList, ctx, x).ratio;
+      const ns = solveDistance(sr, 0);
+      const skPeak = intrabeamEval(skinList, ctx, rPeak);
+      skin = {
+        nshd: ns.d, inf: ns.inf, nshdFromLens: fromLens(ns.d),
+        timesPeak: skPeak.ratio, timesAtRange: sr(r), crit: skPeak.gov ? skPeak.gov.c : null,
+      };
+    }
+    // odaktaki tepe değerler (bilgi: yanıcı malzeme ve yüzey hasarı değerlendirmesi için)
+    const pk = LE.beam.peakFactor(LE.beam.sectionAt(beam, rPeak, model));
+    const peak = {
+      E: s.mode === 'sp' ? null : s.P * pk, // W/m² (sürekli dalgada güç, tekrarlı darbede ortalama güç)
+      H: s.mode === 'cw' ? null : s.Q * pk, // J/m², darbe başına
     };
+    return {
+      f: L.f, negative, m2, m2Given, beam, rPeak,
+      nohd: nohd.d, inf: nohd.inf, nohdFromLens: fromLens(nohd.d),
+      range: r, odAtRange: od(ev.ratio), odPeak: od(evPeak.ratio), crit: ev.gov.c, sec: ev.sec,
+      skin, peak,
+    };
+  }
+
+  /**
+   * Fiber ucuna optik aletle bakış (büyüteç ya da mikroskop). Alet, fiberden çıkan ışının belirli bir
+   * koni içindeki kısmını toplayıp göze iletir; mesafe değil aletin toplama açısı belirleyicidir.
+   *  - Mikroskop: toplama açısı objektifin sayısal açıklığıdır (sin θ = NA). Çıkış göz bebeği küçük
+   *    olduğundan toplanan gücün tamamı ölçüm açıklığına girer.
+   *  - Büyüteç: fiber ucu büyütecin odak düzlemindedir; çıkan paralel ışından ölçüm açıklığına giren
+   *    kısım, tan θ = min(D_açıklık, D_büyüteç) / (2·f_büyüteç) konisine karşılık gelir.
+   * Maruziyet = Φ·τ·(koni içindeki oran) / (açıklık alanı); her kriter kendi açıklığıyla değerlendirilir.
+   * Cam optikler 302,5 nm altını ve 4 µm üstünü geçirmez; bu aralıkta değerlendirme yapılmaz.
+   */
+  function fiberAid(A, s, eyeList, beam) {
+    const l = s.l;
+    const applicable = l >= OAV_MIN_NM && l < OAV_MAX_NM;
+    const tau = A.tau > 0 ? Math.min(1, A.tau) : (l >= 400 && l < 700 ? 0.9 : 0.7);
+    const out = { type: A.type, applicable, tau, NA: A.NA || null, f: A.f || null, D: A.D || null };
+    if (!applicable) return out;
+    const phi = Math.max(beam.phix, beam.phiy);
+    const frac = (tanT) => (phi > 0 ? -Math.expm1(-((2 * tanT) / phi) * ((2 * tanT) / phi)) : 1);
+    let best = null;
+    for (const c of eyeList) {
+      let tanT;
+      if (A.type === 'micro') {
+        const na = Math.min(Math.max(A.NA > 0 ? A.NA : 0.25, 1e-6), 0.999);
+        tanT = na / Math.sqrt(1 - na * na);
+      } else {
+        const fL = A.f > 0 ? A.f : 0.025;
+        const dL = A.D > 0 ? A.D : 0.02;
+        tanT = Math.min(c.apertureM, dL) / (2 * fL);
+      }
+      const fr = frac(tanT);
+      const area = (Math.PI * c.apertureM * c.apertureM) / 4;
+      const ratio = (c.amountJ * tau * fr) / area / c.limitH;
+      if (!best || ratio > best.ratio) best = { ratio, c, fr, tanT };
+    }
+    const theta = Math.atan(best.tanT);
+    return Object.assign(out, {
+      ratio: best.ratio, od: od(best.ratio), crit: best.c, frac: best.fr,
+      thetaDeg: (theta * 180) / Math.PI, NAeff: Math.sin(theta),
+    });
   }
 
   function analyzeFiber(inp, s, eyeList, mu, model) {
@@ -743,7 +818,8 @@
     const nohd = solveDistance(ratio, 0);
     const r = F.range > 0 ? F.range : 0;
     const ev = intrabeamEval(eyeList, ctx, r);
-    return { type: F.type, beam, nohd: nohd.d, inf: nohd.inf, range: r, odAtRange: od(ev.ratio), crit: ev.gov.c };
+    const aid = F.aid && (F.aid.type === 'loupe' || F.aid.type === 'micro') ? fiberAid(F.aid, s, eyeList, beam) : null;
+    return { type: F.type, beam, nohd: nohd.d, inf: nohd.inf, range: r, odAtRange: od(ev.ratio), crit: ev.gov.c, aid };
   }
 
   function collectWarnings(out, s, beam, inp) {
@@ -779,6 +855,6 @@
 
   LE.analysis = {
     ENGINE_VERSION, SETS, setsFor, analyze, buildCriteria, buildAll, intrabeamEval, diffuseEval, solveDistance,
-    pulsesIn, candidateKs, cpFactor, defaultExposure, isRetinal, od, oavFactor, OAV_MIN_NM, OAV_MAX_NM,
+    pulsesIn, candidateKs, cpFactor, defaultExposure, isRetinal, od, oavFactor, fiberAid, OAV_MIN_NM, OAV_MAX_NM,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

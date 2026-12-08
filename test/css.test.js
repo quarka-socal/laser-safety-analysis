@@ -109,9 +109,8 @@ test('Amsler test ekranı: dokunma kaydırmaz, yakınlaştırmaz; ızgara seçil
 
 test('koyu ve açık temada vurgu rengi üstündeki yazı okunur (WCAG ≥ 4,5:1)', () => {
   const light = vars(decl(':root'));
-  const darkMedia = vars(media('prefers-color-scheme: dark'));
   const darkAttr = vars(decl(':root[data-theme="dark"]'));
-  for (const [name, v] of [['açık', light], ['koyu (sistem)', darkMedia], ['koyu (data-theme)', darkAttr]]) {
+  for (const [name, v] of [['açık', light], ['koyu', darkAttr]]) {
     assert.ok(v.accent && v['on-accent'], name + ': --accent ve --on-accent tanımlı');
     assert.ok(contrast(v.accent, v['on-accent']) >= 4.5, name + ' kontrast ' + contrast(v.accent, v['on-accent']).toFixed(2));
   }
@@ -122,4 +121,17 @@ test('koyu ve açık temada vurgu rengi üstündeki yazı okunur (WCAG ≥ 4,5:1
 test('JSON içe aktarma klavyeyle erişilebilir bir düğme', () => {
   assert.doesNotMatch(html, /<label class="btn" for="inv-import-file">/);
   assert.match(html, /<button class="btn" id="inv-import"[^>]*>JSON içe aktar<\/button>/);
+});
+
+test('tema yalnız açık ya da koyu: "Sistem" seçeneği ve cihaz temasını izleyen stil yok', () => {
+  const themeBtns = [...html.matchAll(/data-pref="theme" data-val="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(themeBtns, ['light', 'dark']);
+  assert.equal(media('prefers-color-scheme: dark'), null, 'koyu renkler yalnız data-theme="dark" ile gelir');
+  assert.doesNotMatch(css, /:root:not\(\[data-theme/);
+  // açılış betiği özniteliği her durumda yazar (kayıt yoksa cihazın o anki ayarı başlangıç değeridir)
+  const boot = (html.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+  assert.match(boot, /setAttribute\('data-theme', t\)/);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui', 'app.js'), 'utf8');
+  assert.match(app, /theme: \['light', 'dark'\]/);
+  assert.doesNotMatch(app, /'system'/);
 });

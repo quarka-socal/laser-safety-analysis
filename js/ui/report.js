@@ -42,6 +42,14 @@
     }
     if (o.diffuse && o.diffuse.eye.nhz > 0) c.push(T('Yaygın yansımalar {0} mesafeye kadar tehlikelidir: ışın durdurucular mat, soğurucu ve yanmaz malzemeden olmalı; çalışma alanında aynasal (parlak) yüzeyler bulunmamalıdır.', d(o.diffuse.eye.nhz, o.diffuse.eye.inf)));
     if (o.skin.timesMPE > 1) c.push(T('Deri tehlikesi ({0} × MPE): ışın yoluna el/vücut girmesini engelleyen muhafazalar kullanılmalı; gerektiğinde koruyucu eldiven/giysi seçilmelidir.', U.fmt(o.skin.timesMPE, 3)));
+    if (o.lens && (o.lens.nohd > 0 || (o.lens.skin && o.lens.skin.nshd > 0))) {
+      c.push(T('Mercekli düzende odaktan {0} (mercekten {1}) mesafeye kadar göz, {2} mesafeye kadar deri tehlikesi vardır: odak bölgesi muhafaza içine alınmalı, ışın odaktan sonra yanmaz bir ışın durdurucuda sonlandırılmalı ve odak çevresinde yanıcı malzeme bulundurulmamalıdır.',
+        d(o.lens.nohd, o.lens.inf), d(o.lens.nohdFromLens, o.lens.inf), o.lens.skin ? d(o.lens.skin.nshd, o.lens.skin.inf) : '—'));
+    }
+    if (o.fiber && o.fiber.nohd > 0) c.push(T('Fiber konnektörü lazer çalışırken sökülmemelidir; sökülmesi gereken bakım işlerinde lazer kapatılmalı, aksi durumda fiber ucundan {0} mesafe içinde göz koruyucu kullanılmalıdır.', d(o.fiber.nohd, o.fiber.inf)));
+    if (o.fiber && o.fiber.aid && o.fiber.aid.applicable && o.fiber.aid.ratio > 1) {
+      c.push(T('Fiber ucu {0} incelenirken MPE aşılır (gerekli OD {1}): inceleme yalnız lazer kapalıyken ya da lazer dalga boyunu süzen filtreli bir inceleme aletiyle yapılmalıdır.', o.fiber.aid.type === 'micro' ? T('mikroskopla') : T('büyüteçle'), U.fmtOD(o.fiber.aid.od)));
+    }
     if (cls === '4' || o.skin.timesMPE > 1e3) c.push(T('Sınıf 4: yangın ve lazerle oluşan hava kirleticileri (LGAC) için yanmaz ışın durdurucu, duman emme/havalandırma ve yangın söndürücü bulundurulmalıdır.'));
     c.push(T('Işın yolu oturan/ayakta duran kişilerin göz seviyesinden uzak tutulmalı; saat, yüzük gibi yansıtıcı takılar çıkarılmalıdır.'));
     c.push(T('İş sağlığı ve güvenliği mevzuatı kapsamında yapay optik radyasyon risk değerlendirmesi (AB 2006/25/AT direktifi esaslı ulusal düzenleme) yapılmalı ve kayıt altına alınmalıdır.'));
@@ -98,6 +106,21 @@
         : T('İstendi; bu dalga boyunda uygulanmadı (cam optikler 302,5 nm altını ve 4 µm üstünü geçirmez)')));
     }
     if (inp.mu > 0) prm.push(row(T('Atmosferik zayıflama'), U.fmt(inp.mu * 1e3, 3) + ' 1/km'));
+    if (o.lens) {
+      prm.push(row(T('Mercek'), T('f = {0} mm, mercekte ışın çapı {1} mm (1/e), M² = {2}', U.fmt(o.lens.f * 1e3, 4), U.fmt(inp.lens.b * 1e3, 4), U.fmt(o.lens.m2, 3)) +
+        (o.lens.m2Given ? '' : T(' (varsayılan, muhafazakâr)'))));
+    }
+    if (o.fiber) {
+      const F = inp.fiber;
+      let ft = F.type === 'multi' ? T('Çok modlu, NA = {0}', U.fmt(F.NA, 3)) : T('Tek modlu, MFD = {0} µm', U.fmt(F.MFD * 1e6, 4));
+      const A = o.fiber.aid;
+      if (A) {
+        ft += '; ' + (A.type === 'micro'
+          ? T('mikroskopla bakış, objektif NA = {0}', U.fmt(A.NA || 0.25, 3))
+          : T('büyüteçle bakış, f = {0} mm, D = {1} mm', U.fmt((A.f || 0.025) * 1e3, 3), U.fmt((A.D || 0.02) * 1e3, 3))) + T(', geçirgenlik {0}', U.fmtPct(A.tau));
+      }
+      prm.push(row(T('Fiber çıkışı'), ft));
+    }
     parts.push('<h2>' + T('2. Lazer ve ışın parametreleri') + '</h2><table><tbody>' + prm.join('') + '</tbody></table>');
 
     // Özet
@@ -113,8 +136,11 @@
     box(T('Göz MPE'), U.fmt(g.perPulseH) + ' J/m²', esc(R.rule(g.rule)) + (inp.mode === 'rp' ? T(' (darbe başına)') : '') + ' · ' + R.setName(g.crit.set));
     if (o.diffuse) box(T('Yaygın yansıma NHZ'), R.distOrNone(o.diffuse.eye.nhz, o.diffuse.eye.inf), 'ρ = ' + U.fmtPct(o.diffuse.rho));
     box(T('Deri'), U.fmt(o.skin.timesMPE, 3) + ' × MPE', 'NSHD ' + R.distOrNone(o.skin.nshd, o.skin.nshdInf));
-    if (o.lens) box(T('Mercek NHZ (odaktan)'), R.distOrNone(o.lens.nohd, o.lens.inf), '');
-    if (o.fiber) box(T('Fiber NOHD'), R.distOrNone(o.fiber.nohd, o.fiber.inf), '');
+    if (o.lens) box(T('Mercek: göz tehlike mesafesi (odaktan)'), R.distOrNone(o.lens.nohd, o.lens.inf), o.lens.skin ? T('deri {0}', R.distOrNone(o.lens.skin.nshd, o.lens.skin.inf)) : '');
+    if (o.fiber) {
+      const A = o.fiber.aid;
+      box(T('Fiber NOHD'), R.distOrNone(o.fiber.nohd, o.fiber.inf), A && A.applicable ? T('{0}: OD {1}', A.type === 'micro' ? T('mikroskop') : T('büyüteç'), U.fmtOD(A.od)) : '');
+    }
     parts.push('<h2>' + T('3. Sonuç özeti') + '</h2><div class="sumgrid">' + sum.join('') + '</div>');
     parts.push('<div style="margin-top:8px">' + staticColors(unfold(R.chart(o))) + '</div>');
 

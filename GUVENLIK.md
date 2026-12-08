@@ -227,6 +227,11 @@ yüzeyleri kapsar.
 1. **Tarayıcı.** Firefox 160'ta denendi (bu bilgisayarın varsayılanı). MDN'e göre `file:` sayfalarının yerel depo davranışı
    standartta tanımsızdır; güncel tarayıcılar her dosyayı ayrı tutar ama garanti yoktur. Chrome/Edge burada denenmedi.
    Programı Firefox'la açın.
+   **Ek (08.12.2026, uygulama 1.6.0):** Chrome bu varsayıma uymuyor. Chrome 158'de ölçüldü: tüm `file://` sayfaları tek
+   depoyu paylaşıyor; programla ilgisiz düz bir yerel HTML dosyası envanter kaydını okuyup değiştirebildi. Komşu dosyayı ve
+   `/etc/passwd`'u okuma denemesi Chrome'da da engellendi. Program Windows'ta Chrome ile çalışıyor (kullanıcı denemesi), ama
+   kayıtların gizliliği ve bütünlüğü için Firefox ya da yalnız bu programa ayrılmış bir Chrome profili önerilir. Edge
+   (Chromium tabanlı) denenmedi; aynı davranış beklenir.
 2. **Durağan veri.** Envanter ve Amsler verisi Firefox profilinde (`~/.mozilla/firefox/…`) şifresiz durur; ev klasörü izinleri
    (750) korur. Sağlık verisi için disk şifrelemesi ve ekran kilidi önerilir. Dışa aktarılan JSON, CSV, PDF ve HTML dosyaları
    da kişisel veri içerir; gereksizleri silin.
@@ -235,7 +240,8 @@ yüzeyleri kapsar.
    gönderin ve yukarıdaki SHA-256 değeriyle karşılaştırın: `sha256sum LazerEmniyet.html`.
 4. **Ağ.** Android'deki gibi işletim sistemi engeli yok (tarayıcının ağı var); dış bağlantıyı sayfanın politikası
    (`connect-src 'none'`) ve kodda hiç ağ çağrısı olmaması engeller.
-5. **Veri ayrımı (güvenlik değil).** Kısayol tek dosyayı, `baslat.sh` kaynak sürümü açar; Firefox ikisinin verisini ayrı tutar.
+5. **Veri ayrımı (güvenlik değil).** Kısayol tek dosyayı, `baslat.sh` kaynak sürümü açar; Firefox ikisinin verisini ayrı tutar
+   (Chrome ortak tutar; madde 1'deki ek).
    Hep aynı dosyayı kullanın; taşımak için JSON dışa/içe aktarın.
 
 ## Yeniden doğrulama

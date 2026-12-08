@@ -1,6 +1,6 @@
 {
   "name": "lazer-emniyet",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Lazer tehlike analizi: MPE, NOHD, OD, EN 207/EN 208 (ICNIRP 2013, IEC 60825-1:2014, ANSI Z136.1-2014)",
   "private": true,
   "license": "GPL-3.0-or-later",

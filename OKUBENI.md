@@ -21,7 +21,7 @@ Sınır değerler iki set hâlinde uygulanır ve varsayılan olarak **en koruyuc
 
 | Yöntem | Nasıl |
 |---|---|
-| Doğrudan | `dist/LazerEmniyet.html` dosyasını Firefox ile açın (masaüstü kısayolu da bunu açar). `index.html` kaynak (geliştirme) sürümüdür |
+| Doğrudan | `dist/LazerEmniyet.html` dosyasını bir tarayıcıyla açın (masaüstü kısayolu da bunu açar): Linux'ta Firefox 160, Windows'ta Chrome ile denendi. `index.html` kaynak (geliştirme) sürümüdür |
 | Komut satırı | `./baslat.sh` |
 | Tek dosya (taşınabilir) | `dist/LazerEmniyet.html` — tek başına kopyalanıp her bilgisayarda açılabilir |
 | Masaüstü kısayolu (Linux) | `tools/kisayol-kur.sh` — uygulama menüsüne (Bilim) ve masaüstüne **Laser Safety Analysis** simgesi; tek dosya sürümünü varsayılan tarayıcıda açar. Kaldırmak için `tools/kisayol-kur.sh --kaldir` |
@@ -30,11 +30,41 @@ Sınır değerler iki set hâlinde uygulanır ve varsayılan olarak **en koruyuc
 Klasör istenen yere taşınabilir; tüm dosyalar göreli yollarla bağlıdır. Taşıdıktan sonra kısayolu yeniden kurun
 (`tools/kisayol-kur.sh`).
 
-**Kayıtlar ve dosya yolu (PC).** Tarayıcı, dosyadan açılan sayfanın yerel deposunu (envanter, ayarlar, Amsler geçmişi)
-dosya yoluna göre ayrı tutar (Firefox 160'ta denendi: aynı dosya yeniden açılınca kayıtlar duruyor, başka klasördeki dosya
-onları görmüyor). Bu yüzden hep aynı dosyayı kullanın; kısayol `dist/LazerEmniyet.html` dosyasını açar. Program daha önce
-`index.html` ile kullanıldıysa oradaki kayıtları **Envanter → JSON dışa aktar** ile alıp kısayolla açılan sürümde
-**JSON içe aktar** ile yükleyin. Yeni sürüm derlemesi aynı dosyanın üzerine yazıldığı için kayıtları etkilemez.
+**Denenen tarayıcılar (PC).**
+
+| Sistem | Tarayıcı | Sonuç |
+|---|---|---|
+| Linux | Firefox 160 | Açılıyor, kayıt tutuyor (masaüstü kısayolunun açtığı varsayılan tarayıcı; PC güvenlik denetimi bu tarayıcıda yapıldı) |
+| Windows | Chrome | Açılıyor, kayıt tutuyor, Amsler testi çalışıyor (kullanıcı denemesi, 08.12.2026) |
+| Linux | Chrome 158 (başsız) | Açılıyor, ayarlar kaydediliyor; aşağıdaki depolama farkı bu tarayıcıda ölçüldü (08.12.2026) |
+
+Edge ve macOS denenmedi.
+
+**Kayıtlar ve dosya yolu (PC).** Envanter, ayarlar, son oturum, Amsler geçmişi ve Amsler kalibrasyonu tarayıcının yerel
+deposunda tutulur. Dosyadan (`file://`) açılan sayfalar için bu deponun nasıl ayrıldığı standartta tanımlı değildir ve
+tarayıcıya göre değişir:
+
+| | Firefox (160'ta denendi) | Chrome (158'de ölçüldü) |
+|---|---|---|
+| Depo neye göre ayrılır | Dosyanın tam yoluna göre: her dosyanın deposu ayrıdır | Ayrılmaz: bilgisayardaki **tüm yerel HTML dosyaları tek depoyu paylaşır** |
+| Dosyayı başka klasöre taşımak | Kayıtlar yeni yerde görünmez; önce JSON ile dışa aktarın | Kayıtlar yerinde kalır |
+| Aynı programın iki kopyası (ör. eski ve yeni sürüm) | Her kopyanın kaydı ayrıdır | İki kopya aynı kayıtları görür ve değiştirir |
+| Başka bir yerel HTML dosyası | Kayıtlara erişemez | Kayıtları okuyabilir ve değiştirebilir |
+| Komşu dosyaları ve diskteki başka dosyaları okuma | Engelli | Engelli |
+
+Chrome'daki ölçüm: aynı dosyanın iki klasördeki kopyası aynı kayıtları gördü; programla ilgisiz, düz bir yerel HTML dosyası
+envanter kaydını okuyup değiştirebildi. Komşu dosyayı ve `/etc/passwd`'u okuma denemesi tarayıcı tarafından engellendi.
+Sonuçlar:
+
+- **Firefox'ta** hep aynı dosyayı kullanın; kısayol `dist/LazerEmniyet.html` dosyasını açar. Program daha önce `index.html`
+  ile kullanıldıysa oradaki kayıtları **Envanter → JSON dışa aktar** ile alıp kısayolla açılan sürümde **JSON içe aktar** ile
+  yükleyin.
+- **Chrome'da** bilgisayarda programın tek bir kopyasını tutun (eski sürümü silin) ve güvenmediğiniz yerel HTML dosyalarını
+  aynı Chrome profilinde açmayın. Envanterde kuruma özel bilgi varsa programı Firefox'la ya da ayrı bir Chrome profiliyle
+  kullanın.
+- **Her iki tarayıcıda** tarama verilerini (site verileri ve çerezler) temizlemek kayıtları siler. Düzenli olarak
+  **Envanter → JSON dışa aktar** ile yedek alın.
+- Yeni sürüm derlemesi aynı dosyanın üzerine yazıldığı için kayıtları etkilemez.
 
 ## Kullanım
 
@@ -42,7 +72,9 @@ onları görmüyor). Bu yüzden hep aynı dosyayı kullanın; kısayol `dist/Laz
    darbe süresi, frekans. Maruziyet süresi varsayılan olarak standarttan gelir (görünür 0,25 s, IR 10 s,
    UV 30 000 s); düğmelerle değiştirilebilir.
 2. **Işın** — çap ve ıraksamayı üretici verisindeki ölçütle girin (genelde 1/e²). Eliptik ve düz tepe
-   profiller desteklenir. M² otomatik hesaplanır; kırınım sınırının altındaki değerler uyarı verir.
+   profiller desteklenir. **Çap–ıraksama tutarlılığı** satırı, çap × ıraksamanın kırınım sınırına oranını (M² karşılığını)
+   gösterir; hesaba girmez. 1'in altı giriş hatasıdır; lazerin M²'sinden belirgin biçimde büyükse ıraksama büyük olasılıkla
+   bir üst sınırdır ve NOHD kısa çıkar. **En kötü durum** düğmesi kırınım sınırı ıraksamasını (M² = 1) yazar.
 3. İsteğe bağlı bölümler: dürbünle bakış (ENOHD), atmosferik zayıflama, yaygın yansıma, mercek, fiber,
    deri maruziyet süresi, gözlükteki ışın çapı, lazer kimliği.
 4. Sonuçlar her değişiklikte anında güncellenir. Komutlar sol üstteki **☰** menüsündedir: **Yeni analiz**,
@@ -68,7 +100,7 @@ Excel için **CSV**.
 
 | Ayar | Seçenekler | Varsayılan |
 |---|---|---|
-| Tema | Sistem / Açık / Koyu | Sistem |
+| Tema | Açık / Koyu | İlk açılışta cihazın o anki görünüm ayarı; sonra seçim sabit kalır |
 | Dil / Language | Türkçe / English | Türkçe |
 | Açıklamalar | Dokununca göster / Her zaman göster | Dokununca göster |
 
@@ -97,7 +129,8 @@ uyarı, not ve formül metinleri. Sayılar İngilizce yazımla gösterilir: onda
 - **NOHD / ENOHD**: oran = 1 noktası sayısal kök bulma ile (açıklık ortalaması, atmosferik zayıflama ve
   dürbün dahil). Işın büyümesi: karesel toplam (ANSI, varsayılan) veya doğrusal (IEC TR 60825-14).
 - **Dürbün/teleskop (ENOHD)**: 302,5–4000 nm (IEC 60825-1:2014 Koşul 1 aralığı; dışında cam optik geçirmez).
-  Varsayılan 7×50: objektif 50 mm, büyütme M = objektif/7 mm = 7,14×, geçirgenlik görünürde %90, UV ve IR'de %70.
+  Varsayılan 7×50: objektif 50 mm, büyütme M = objektif/7 mm = 7,14×, geçirgenlik görünürde %90, UV ve IR'de %70
+  (bu paragrafta M büyütmedir, M² büyütmenin karesidir; ışın kalitesi M² ile ilgisi yoktur).
   Afokal optik girişte M × (ölçüm açıklığı) çaplı bölgeyi göze taşır ve ışınımı M² kat artırır: retina (7 mm) için
   etkin giriş 50 mm, kornea (1 mm) için ≈ 7 mm — IEC Koşul 1 ölçüm açıklıklarıyla aynı. UV/IR'de küçük ışın
   kuralı daraltılmış (göze ulaşan) ışına uygulanır. Uzak alanda ENOHD/NOHD = √(τ·M²) (UV/IR 5,98; görünür 6,78).
@@ -118,8 +151,17 @@ uyarı, not ve formül metinleri. Sayılar İngilizce yazımla gösterilir: onda
   seçilebilir); ortalama güç için D seviyesi. **EN 208**: RB1–RB5 (görünür ayar gözlüğü).
 - **Yaygın yansıma**: Lambert yüzey, E = ρ·P·cos θ / (π·r²); nokta kaynak (varsayılan) veya C_E ile.
 - **Deri**: MPE katı, NSHD; 1400 nm üstünde geniş alan düzeltmesi.
-- **Mercek**: odaktan tehlike mesafesi (ıraksama 2·atan(b/2f)); **fiber**: çok modlu (φ₆₃ = 2·NA/1,7, ANSI) ve
-  tek modlu (Gauss uzak alan).
+- **Mercek (lens-on-laser)**: göz ve deri tehlike mesafesi odaktan (ıraksak mercekte sanal odaktan) ve mercekten; ıraksama
+  2·atan(b/2f); ışın tehlike mesafesinde ölçüm açıklığından çok büyükse ANSI (f/b)·√(4Φ/(π·MPE)). Odakta (ıraksakta mercek çıkışında) gerekli OD, deri MPE katı ve tepe
+  ışınım. Odak lekesi d₀ ≈ 2·M²·λ·f/(π·b); M² mercek bölümünde veri sayfasından girilir, boşsa 1 (muhafazakâr).
+- **Fiber**: çok modlu (φ₆₃ = 2·NA/1,7, ANSI; kapalı formül NOHD = (1,7/NA)·√(Φ/(π·MPE))) ve tek modlu (Gauss uzak alan;
+  kapalı formül NOHD = (MFD/λ)·√(π·Φ/(2·MPE))). **Fiber ucuna optik aletle bakış**: mikroskop (sin θ = NA) ya da büyüteç (tan θ =
+  min(D_açıklık, D_büyüteç)/(2f)); maruziyet = Φ·τ·(koni içindeki oran)/(açıklık alanı); 302,5 nm – 4 µm dışında uygulanmaz.
+- **Mercek ve fiberde kapalı formüller**: tehlike mesafeleri, ana ışındaki gibi ölçüm açıklığı üzerinden ortalanmış ışınımla
+  bulunur; kapalı formüller ise tepe ışınımı kullanır. Işın tehlike mesafesinde açıklıktan çok büyükse ikisi aynıdır (yüksek
+  güç). Düşük güçte ışın o mesafede açıklık boyutunda kaldığından hesaplanan mesafe formülden kısadır: 632,8 nm, 1 mW, NA 0,22
+  çok modlu fiberde 1,37 cm (formül 2,73 cm); aynı lazer f = 100 mm mercekle, b = 5 mm (1/e²; 1/e'de 3,54 mm), odaktan 10,0 cm (formül 20,0 cm).
+  Bu, MPE'nin ölçüm açıklığı üzerinden ortalanmış değer olarak tanımlanmasının sonucudur (ICNIRP 2013, IEC 60825-1).
 
 ## Sınır değer setleri
 
@@ -190,12 +232,13 @@ Standart tablolarındaki yuvarlamadan doğan küçük basamaklar olduğu gibi uy
 elle hesaplanmış değerler, EasyHaz LSO örnek dosyalarındaki sonuçlar, yayımlanmış EN 207/208 örnekleri).
 Biri bile başarısız olursa kırmızı uyarı bandı çıkar. Başlıktaki yeşil rozete tıklayarak ayrıntıyı görebilirsiniz.
 
-**Geliştirme testleri** — `node --test test/*.test.js` (Node ≥ 18; Node 18 ve 24 ile denenir): 134 test.
+**Geliştirme testleri** — `node --test test/*.test.js` (Node ≥ 18; Node 18 ve 24 ile denenir): 148 test.
 
 - ICNIRP Tablo 5, 7, 8 satır noktaları; düzeltme faktörleri; ölçüm açıklıkları
 - Tüm dalga boylarında MPE'nin süreyle azalmadığı (bilinen tablo basamakları hariç) ve sürekliliği
 - Açıklık integrallerinin kaba kuvvet 2B integral ve elle hesaplanan alanlarla karşılaştırması
-- NOHD'nin kapalı formüllerle (ANSI ve IEC TR), mercek ve fiber formülleriyle karşılaştırması
+- NOHD'nin kapalı formüllerle (ANSI ve IEC TR), mercek ve fiber formülleriyle karşılaştırması; mercekte OSHA Teknik El
+  Kitabı örneği, düşük güçte açıklık ortalamalı kapalı çözüm; fiber ucuna mikroskop ve büyüteçle bakış
 - Kural 3 durumlarının tümü, Tᵢ gruplama, geçersiz girişlerin reddi, 300 rastgele girişte tutarlılık
 - EN 207: Lasermet örneği (532 nm, 1 mJ, 7 ns, 10 kHz, 2 mm → **D 532 LB6 + R 532 LB7**), lasersafety ve
   Innsbruck örnekleri; EN 208 RB seviyeleri
@@ -346,6 +389,8 @@ ve her metin kaçışlı basılır, tek dosya sürümünde İçerik Güvenlik Po
 cihazda kalır, dağıtım APK'sı hata ayıklanamaz. `test/guvenlik.test.js` bunları her test çalıştırmasında denetler.
 PC sürümü (Firefox, `file://`) ayrıca incelendi: kaynak sürümde de politika var, yerel dosyalar ve başka HTML dosyalarının
 verisi okunamıyor, doğrulama aracı port açmıyor (`GUVENLIK.md` → PC sürümü; `test/pc-guvenlik.test.js`).
+**Chrome'da fark (08.12.2026):** yerel dosyalar yine okunamıyor, ama tüm yerel HTML dosyaları tek depoyu paylaştığı için başka
+bir yerel HTML dosyası programın kayıtlarını okuyup değiştirebiliyor (ayrıntı: **Başlatma → Kayıtlar ve dosya yolu**).
 
 ## Android sürümü
 
@@ -360,7 +405,7 @@ içine gömen çevrimdışı bir **WebView kabuğudur**. Hesap motoru, arayüz, 
 | JSON içe aktarma | "JSON içe aktar" → sistem dosya seçici |
 | Envanter ve son oturum | Uygulamanın kendi deposunda kalıcı (localStorage); kapatıp açınca geri gelir |
 | Geri tuşu | Önce açık pencereyi/menüyü kapatır, sonra uygulamadan çıkar |
-| Tema ve dil | Uygulama içi Ayarlar (Sistem/Açık/Koyu, Türkçe/English); durum çubuğu şeridi, gezinme çubuğu, Android bildirimleri ve onay pencereleri de seçimi izler |
+| Tema ve dil | Uygulama içi Ayarlar (Açık/Koyu, Türkçe/English); durum çubuğu şeridi, gezinme çubuğu, Android bildirimleri ve onay pencereleri de seçimi izler |
 | Ağ | **INTERNET izni yok, hiçbir izin istenmez.** Sayfa APK'nın içinden, ağa çıkmayan sabit bir https kökenden sunulur |
 | Yedek | Bulut yedeği ve cihazdan cihaza aktarım kapalıdır (`allowBackup=false`, `dataExtractionRules`); envanter ve Amsler geçmişi yalnız cihazda kalır. Yedek için **JSON dışa aktar**, Amsler sonuçları için **Yazdır / PDF** |
 | Güvenlik | Dağıtım (release) derlemesi hata ayıklanamaz; WebView yalnız kendi sayfasını yükler, dosya ve içerik erişimi kapalı, dış adres açılmaz; sayfada İçerik Güvenlik Politikası. Ayrıntılar ve kanıtlar: `GUVENLIK.md` |
@@ -369,8 +414,8 @@ içine gömen çevrimdışı bir **WebView kabuğudur**. Hesap motoru, arayüz, 
 | Hakkında | Uygulama sürümü ve sürüm kodu, cihaz, Android ve WebView sürümü (`appInfo`) |
 
 Gereksinim: Android 11 veya üstü (minSdk 30); hedef Android 15 (targetSdk 35). Uygulama kimliği `com.quarka.lazeremniyet`.
-Sürüm numarası `js/ui/version.js` dosyasındaki uygulama sürümünden otomatik alınır: 1.5.2 → versionName 1.5.2, versionCode 10502.
-Hesap motorunun sürümü ayrıdır: `js/core/analysis.js` → `ENGINE_VERSION`, şu an 1.3.1.
+Sürüm numarası `js/ui/version.js` dosyasındaki uygulama sürümünden otomatik alınır: 1.6.0 → versionName 1.6.0, versionCode 10600.
+Hesap motorunun sürümü ayrıdır: `js/core/analysis.js` → `ENGINE_VERSION`, şu an 1.4.0.
 
 ### Derleme
 
@@ -412,7 +457,7 @@ durdurur. Bunun iki ölçütü var: gömülü uygulama ya da motor sürümü kay
 - **USB ile** (telefonda Geliştirici seçenekleri → USB hata ayıklama açık):
 
   ```bash
-  ~/Android/Sdk/platform-tools/adb install -r android/app/build/outputs/apk/release/LaserSafetyAnalysis-1.5.2.apk
+  ~/Android/Sdk/platform-tools/adb install -r android/app/build/outputs/apk/release/LaserSafetyAnalysis-1.6.0.apk
   ```
 
 - **Dosya ile**: APK'yı telefona kopyalayıp dosya yöneticisinden açın. Telefon, o uygulama için "bilinmeyen kaynaklardan
@@ -421,8 +466,9 @@ durdurur. Bunun iki ölçütü var: gömülü uygulama ya da motor sürümü kay
 ### Güncelleme
 
 1. Web kaynaklarında (`js/`, `css/`, `index.html`) değişiklik yapıldıysa önce testleri çalıştırın, sonra tek dosyayı
-   üretin: `node --test test/*.test.js`, ardından `node tools/build-single.js`. Hesap motoru değiştiyse
-   `ENGINE_VERSION` değerini artırın; Android sürüm numarası buradan gelir.
+   üretin: `node --test test/*.test.js`, ardından `node tools/build-single.js`. Uygulama sürümünü `js/ui/version.js` içinde
+   (`APP_VERSION`, `APP_DATE`) artırın; Android sürüm numarası buradan gelir. Hesap motoru değiştiyse `ENGINE_VERSION`
+   değerini de artırın.
 2. Yukarıdaki komutlarla APK'yı derleyip imzalayın ve üzerine kurun. Aynı dağıtım anahtarıyla imzalı APK verileri korur.
 3. Farklı anahtarla imzalanmış bir APK (ör. 1.5.2'ye kadar hata ayıklama anahtarıyla dağıtılan sürümler) üzerine kurulamaz:
    önce kaldırmak gerekir ve bu envanteri ve Amsler geçmişini siler. Önce **Envanter → JSON dışa aktar** ile yedek alın;
@@ -525,6 +571,38 @@ Klasör bir git deposudur. İlk commit `1be12d6`, inceleme öncesi v1.3 durumudu
 `git log` ile görülebilir.
 
 ## Sürüm notları
+
+**Uygulama 1.6.0 (08.12.2026, motor 1.4.0)**
+- **Tema**: "Sistem" seçeneği kaldırıldı; yalnız Açık ve Koyu. İlk açılışta (ya da eski "Sistem" kaydında) cihazın o anki
+  görünüm ayarı başlangıç değeri olarak kaydedilir; sonradan cihaz ayarı değişse de seçim değişmez.
+- **Çap–ıraksama tutarlılığı**: "Işın kalitesi M²" satırı, hesaba girmeyen bir tutarlılık denetimine dönüştürüldü
+  (kırınım sınırının katı; asimetrik ışında iki eksen). Düğme "En kötü durum: kırınım sınırı ıraksaması (M² = 1)" oldu ve
+  asimetrik ışında iki ekseni birlikte yazar. Türetilen değer artık motora gönderilmez.
+- **Mercek**: veri sayfası M² girişi (boşsa M² = 1). Önceki sürüm odak lekesini çap × ıraksamadan türetilen M² ile
+  hesaplıyordu; ıraksama üst sınır olarak verildiğinde bu, tepe değerin kullanıldığı kriterlerde (UV, 1400 nm üstü, 1064 nm
+  kısa darbede göz ön bölümü) odaktaki OD'yi 0,7–2,5 OD düşük gösterebiliyordu. Tehlike mesafeleri değişmedi.
+  Yeni: deri tehlike mesafesi, mercekten ölçülen mesafeler, odakta gerekli OD, deri MPE katı ve tepe ışınım; odaktan sonraki
+  ışın her profilde Gauss kabul edilir. Rapora mercek parametreleri ve kontrol önlemi eklendi.
+- **Fiber ucuna optik aletle bakış** (yeni): büyüteç ya da inceleme mikroskobuyla bakışta gerekli OD; karar kutusu, rapor ve
+  kontrol önlemleri bunu gösterir.
+- **Açıklamalar**: alan açıklamaları, sonuç açıklamaları ve Yardım belgesi formel ve kapsamlı biçimde yeniden yazıldı.
+  Düzeltilen hatalar: "ıraksama bilinmiyorsa 1 mrad muhafazakârdır" ifadesi yanlıştı (NOHD ıraksamayla ters orantılıdır;
+  büyük ıraksama emniyetsiz tarafta kalır); NHZ tanımı düzeltildi (nominal tehlike bölgesi); EN 207 darbe sayımı penceresinin
+  standarttaki karşılığı (Ek B: 5 s) belirtildi; 2006/25/AT'nin Türkiye'deki dayanağı ÇSGB rehberine atıfla düzeltildi.
+  Frekans alanının açıklamasına birim (Hz/kHz) denetimi uyarısı eklendi (etkin bir giriş denetimi değildir).
+- Doğrulama: mercek ve fiber, ANSI Z136.1 kapalı formülleri ve OSHA Teknik El Kitabı'ndaki mercekli Nd:YAG örneğiyle
+  karşılaştırıldı (ışın açıklıktan çok büyükken sapma ≤ %0,5, muhafazakâr yönde). Testler 148 (yeni: tema, mercek M²/deri,
+  fiber ucuna optik aletle bakış, düşük güçte açıklık ortalaması, form ve İngilizce görünüm).
+- **Belgeler (aynı gün, program değişmedi)**: Windows'ta Chrome ile denendi (açılıyor, kayıt tutuyor, Amsler testi
+  çalışıyor). Tarayıcılar arasındaki depolama farkı ölçülüp belgelendi: Firefox her dosyanın kaydını yoluna göre ayrı tutar;
+  Chrome tüm yerel HTML dosyalarına tek depo verir, bu yüzden programın iki kopyası ve başka yerel HTML dosyaları aynı
+  kayıtları görür. Kullanım önerileri **Başlatma → Kayıtlar ve dosya yolu** bölümünde; `GUVENLIK.md`'deki PC kalan risklerine
+  ek not düşüldü.
+- **Son kontrol (aynı gün)**: mercek ve fiber yöntem notları ile Yardım'da "uzak alanda NOHD = kapalı formül" ifadesi düzeltildi.
+  Motor açıklık ortalaması alır (hesap değişmedi); formüle eşitlik yalnız ışın tehlike mesafesinde açıklıktan çok büyükse geçerlidir,
+  düşük güçte hesaplanan mesafe formülden kısadır (ör. 1 mW, NA 0,22 fiber: 1,37 cm, formül 2,73 cm). Belge düzeltmeleri: Android
+  sürüm numarasının kaynağı (`APP_VERSION`), test sayısı, kurulum örneğindeki APK adı, dürbün paragrafında büyütme M ile ışın
+  kalitesi M² ayrımı.
 
 **PC güvenliği (16.11.2026, uygulama 1.5.2 değişmedi)** — PC'ye özgü inceleme (`GUVENLIK.md` → PC sürümü):
 EasyHaz doğrulama aracı artık LibreOffice'e TCP portu açtırmıyor (özel boru, geçici profil, iş bitince kapatma);
